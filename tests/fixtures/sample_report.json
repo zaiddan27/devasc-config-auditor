@@ -1,0 +1,381 @@
+{
+  "device": {
+    "host": "sandbox-iosxe-latest-1.cisco.com",
+    "hostname": "cat8kv-ngo",
+    "native_revision": "2025-07-01"
+  },
+  "fetched_at": "2026-12-11T14:05:00Z",
+  "baseline": "NEVER GROW OLD golden baseline v1",
+  "compliant": false,
+  "summary": {
+    "total": 21,
+    "passed": 15,
+    "failed": 6,
+    "by_severity": {
+      "High": 3,
+      "Medium": 2,
+      "Low": 1
+    }
+  },
+  "findings": [
+    {
+      "rule_id": "R02",
+      "title": "VTY lines accept SSH only",
+      "severity": "High",
+      "status": "fail",
+      "check": "not_in",
+      "kind": "unexpected",
+      "path": "line/vty/transport/input/input",
+      "expected": [
+        "telnet"
+      ],
+      "actual": [
+        "telnet"
+      ],
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 SC-8"
+      ],
+      "remediation": "line vty 0 4 / transport input ssh"
+    },
+    {
+      "rule_id": "R03",
+      "title": "Plain HTTP server disabled",
+      "severity": "High",
+      "status": "fail",
+      "check": "equals",
+      "kind": "changed",
+      "path": "ip/http/server",
+      "expected": "false",
+      "actual": "true",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 CM-7"
+      ],
+      "remediation": "no ip http server"
+    },
+    {
+      "rule_id": "R14",
+      "title": "No default SNMP community strings",
+      "severity": "High",
+      "status": "fail",
+      "check": "not_in",
+      "kind": "unexpected",
+      "path": "snmp-server/community-config/name",
+      "expected": [
+        "public",
+        "private"
+      ],
+      "actual": [
+        "public"
+      ],
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 IA-5"
+      ],
+      "remediation": "no snmp-server community public"
+    },
+    {
+      "rule_id": "BL:ntp/server/server-list",
+      "title": "Baseline: ntp/server/server-list",
+      "severity": "Medium",
+      "status": "fail",
+      "check": "baseline",
+      "kind": "missing",
+      "path": "ntp/server/server-list",
+      "expected": "192.0.2.10",
+      "actual": null,
+      "controls": [
+        "NIST SP 800-53 CM-2",
+        "NIST CSF 2.0 PR.PS-01"
+      ],
+      "remediation": "Change ntp/server/server-list on the device to match the golden baseline"
+    },
+    {
+      "rule_id": "BL:ntp/server/server-list",
+      "title": "Baseline: ntp/server/server-list",
+      "severity": "Medium",
+      "status": "fail",
+      "check": "baseline",
+      "kind": "unexpected",
+      "path": "ntp/server/server-list",
+      "expected": null,
+      "actual": "198.51.100.77",
+      "controls": [
+        "NIST SP 800-53 CM-2",
+        "NIST CSF 2.0 PR.PS-01"
+      ],
+      "remediation": "Change ntp/server/server-list on the device to match the golden baseline"
+    },
+    {
+      "rule_id": "R05",
+      "title": "Login banner configured",
+      "severity": "Low",
+      "status": "fail",
+      "check": "nonempty",
+      "kind": "missing",
+      "path": "banner/login/banner",
+      "expected": "nonempty",
+      "actual": null,
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AC-8",
+        "DISA STIG CISC-ND-000160"
+      ],
+      "remediation": "banner login ^Authorised access only.^"
+    },
+    {
+      "rule_id": "R00",
+      "title": "Device runs the YANG model revision the baseline was written for",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "model",
+      "kind": null,
+      "path": "capabilities/Cisco-IOS-XE-native",
+      "expected": "2025-07-01",
+      "actual": "2025-07-01",
+      "controls": [
+        "NIST SP 800-53 CM-2",
+        "RFC 7950 YANG 1.1",
+        "RFC 8525 YANG Library"
+      ],
+      "remediation": "Re-record the baseline against the device's Cisco-IOS-XE-native revision"
+    },
+    {
+      "rule_id": "R01",
+      "title": "SSH version 2 only",
+      "severity": "High",
+      "status": "pass",
+      "check": "equals",
+      "kind": null,
+      "path": "ip/ssh/ssh-version",
+      "expected": "2",
+      "actual": "2",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 SC-8"
+      ],
+      "remediation": "ip ssh version 2"
+    },
+    {
+      "rule_id": "R04",
+      "title": "HTTPS server disabled (the auditor uses NETCONF, not RESTCONF)",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "equals",
+      "kind": null,
+      "path": "ip/http/secure-server",
+      "expected": "false",
+      "actual": "false",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 CM-7"
+      ],
+      "remediation": "no ip http secure-server"
+    },
+    {
+      "rule_id": "R06",
+      "title": "Passwords stored encrypted",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "present",
+      "kind": null,
+      "path": "service/password-encryption",
+      "expected": "present",
+      "actual": true,
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 IA-5",
+        "DISA STIG CISC-ND-000620"
+      ],
+      "remediation": "service password-encryption"
+    },
+    {
+      "rule_id": "R07",
+      "title": "No plain enable password (enable secret only)",
+      "severity": "High",
+      "status": "pass",
+      "check": "absent",
+      "kind": null,
+      "path": "enable/password",
+      "expected": "absent",
+      "actual": null,
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 IA-5"
+      ],
+      "remediation": "no enable password / enable algorithm-type scrypt secret <secret>"
+    },
+    {
+      "rule_id": "R08",
+      "title": "Every local user has a hashed secret",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "all_present",
+      "kind": null,
+      "path": "username",
+      "expected": "secret/secret",
+      "actual": true,
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 IA-5"
+      ],
+      "remediation": "username <name> algorithm-type scrypt secret <secret>"
+    },
+    {
+      "rule_id": "R09",
+      "title": "AAA new-model enabled",
+      "severity": "High",
+      "status": "pass",
+      "check": "present",
+      "kind": null,
+      "path": "aaa/new-model",
+      "expected": "present",
+      "actual": true,
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AC-3"
+      ],
+      "remediation": "aaa new-model"
+    },
+    {
+      "rule_id": "R10",
+      "title": "VTY idle timeout 10 minutes or less",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "between",
+      "kind": null,
+      "path": "line/vty/exec-timeout/minutes",
+      "expected": [
+        1,
+        10
+      ],
+      "actual": "10",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AC-12"
+      ],
+      "remediation": "line vty 0 15 / exec-timeout 10 0"
+    },
+    {
+      "rule_id": "R11",
+      "title": "Console idle timeout 10 minutes or less",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "between",
+      "kind": null,
+      "path": "line/console/exec-timeout/minutes",
+      "expected": [
+        1,
+        10
+      ],
+      "actual": "5",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AC-12"
+      ],
+      "remediation": "line con 0 / exec-timeout 10 0"
+    },
+    {
+      "rule_id": "R12",
+      "title": "NTP server configured",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "nonempty",
+      "kind": null,
+      "path": "ntp/server/server-list/ip-address",
+      "expected": "nonempty",
+      "actual": "198.51.100.77",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AU-8"
+      ],
+      "remediation": "ntp server <ip> key 1"
+    },
+    {
+      "rule_id": "R13",
+      "title": "NTP authentication enabled",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "present",
+      "kind": null,
+      "path": "ntp/authenticate",
+      "expected": "present",
+      "actual": true,
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AU-8",
+        "DISA STIG CISC-ND-001150"
+      ],
+      "remediation": "ntp authenticate"
+    },
+    {
+      "rule_id": "R15",
+      "title": "SNMP communities are read-only",
+      "severity": "High",
+      "status": "pass",
+      "check": "not_in",
+      "kind": null,
+      "path": "snmp-server/community-config/permission",
+      "expected": [
+        "rw"
+      ],
+      "actual": "ro",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AC-6"
+      ],
+      "remediation": "snmp-server community <name> RO <acl>"
+    },
+    {
+      "rule_id": "R16",
+      "title": "Remote syslog host configured",
+      "severity": "Medium",
+      "status": "pass",
+      "check": "nonempty",
+      "kind": null,
+      "path": "logging/host/ipv4-host-list/ipv4-host",
+      "expected": "nonempty",
+      "actual": "192.0.2.50",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 AU-4"
+      ],
+      "remediation": "logging host <ip>"
+    },
+    {
+      "rule_id": "R17",
+      "title": "CDP disabled globally",
+      "severity": "Low",
+      "status": "pass",
+      "check": "not_in",
+      "kind": null,
+      "path": "cdp/run-enable",
+      "expected": [
+        "true"
+      ],
+      "actual": "false",
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 CM-7"
+      ],
+      "remediation": "no cdp run"
+    },
+    {
+      "rule_id": "R18",
+      "title": "VTY lines do not allow every protocol (transport input all)",
+      "severity": "High",
+      "status": "pass",
+      "check": "absent",
+      "kind": null,
+      "path": "line/vty/transport/input/all",
+      "expected": "absent",
+      "actual": null,
+      "controls": [
+        "CIS Cisco IOS XE 17.x Benchmark",
+        "NIST SP 800-53 SC-8"
+      ],
+      "remediation": "line vty 0 4 / transport input ssh"
+    }
+  ]
+}

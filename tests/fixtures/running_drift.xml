@@ -1,0 +1,156 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<rpc-reply xmlns="urn:ietf:params:xml:ns:netconf:base:1.0" message-id="urn:uuid:9e41b7d2-3c55-4a8e-8f10-6b2d0c4e7a12">
+  <data>
+    <native xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-native">
+      <version>17.18</version>
+      <service>
+        <timestamps>
+          <debug-config>
+            <datetime>
+              <msec/>
+            </datetime>
+          </debug-config>
+          <log-config>
+            <datetime>
+              <msec/>
+            </datetime>
+          </log-config>
+        </timestamps>
+        <password-encryption/>
+      </service>
+      <hostname>cat8kv-ngo</hostname>
+      <enable>
+        <secret>
+          <type>9</type>
+          <secret>$9$FAKEenableHASHxx$NotARealHashJustAFixtureValueForTests0000000</secret>
+        </secret>
+      </enable>
+      <username>
+        <name>l1-support</name>
+        <privilege>1</privilege>
+        <secret>
+          <encryption>9</encryption>
+          <secret>$9$FAKEl1supportHASH$NotARealHashJustAFixtureValueForTests000000</secret>
+        </secret>
+      </username>
+      <username>
+        <name>netadmin</name>
+        <privilege>15</privilege>
+        <secret>
+          <encryption>9</encryption>
+          <secret>$9$FAKEnetadminHASHx$NotARealHashJustAFixtureValueForTests0000000</secret>
+        </secret>
+      </username>
+      <ip>
+        <ssh>
+          <rsa>
+            <keypair-name>ssh-key</keypair-name>
+          </rsa>
+          <ssh-version>2</ssh-version>
+        </ssh>
+        <http xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-http">
+          <authentication>
+            <local/>
+          </authentication>
+          <server>true</server>
+          <secure-server>false</secure-server>
+        </http>
+      </ip>
+      <cdp>
+        <run-enable xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-cdp">false</run-enable>
+      </cdp>
+      <logging>
+        <host>
+          <ipv4-host-list>
+            <ipv4-host>192.0.2.50</ipv4-host>
+          </ipv4-host-list>
+        </host>
+      </logging>
+      <aaa>
+        <new-model xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-aaa"/>
+        <authentication xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-aaa">
+          <login>
+            <name>default</name>
+            <a1>
+              <local/>
+            </a1>
+          </login>
+        </authentication>
+        <authorization xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-aaa">
+          <exec>
+            <name>default</name>
+            <a1>
+              <local/>
+            </a1>
+          </exec>
+        </authorization>
+        <session-id xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-aaa">common</session-id>
+      </aaa>
+      <snmp-server>
+        <community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">
+          <name>ngo-mon-R3ad</name>
+          <permission>ro</permission>
+        </community-config>
+        <community-config xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">
+          <name>public</name>
+          <permission>ro</permission>
+        </community-config>
+        <contact xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-snmp">NOC L1 support</contact>
+      </snmp-server>
+      <line>
+        <console>
+          <first>0</first>
+          <exec-timeout>
+            <minutes>5</minutes>
+            <seconds>0</seconds>
+          </exec-timeout>
+          <stopbits>1</stopbits>
+        </console>
+        <vty>
+          <first>0</first>
+          <last>4</last>
+          <exec-timeout>
+            <minutes>10</minutes>
+            <seconds>0</seconds>
+          </exec-timeout>
+          <transport>
+            <input>
+              <input>ssh</input>
+              <input>telnet</input>
+            </input>
+          </transport>
+        </vty>
+        <vty>
+          <first>5</first>
+          <last>15</last>
+          <exec-timeout>
+            <minutes>10</minutes>
+            <seconds>0</seconds>
+          </exec-timeout>
+          <transport>
+            <input>
+              <input>ssh</input>
+            </input>
+          </transport>
+        </vty>
+      </line>
+      <ntp>
+        <authenticate xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-ntp"/>
+        <authentication-key xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-ntp">
+          <number>1</number>
+          <md5-cfg>FAKE0822455D0A16</md5-cfg>
+          <encryption-type>7</encryption-type>
+        </authentication-key>
+        <server xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-ntp">
+          <server-list>
+            <ip-address>198.51.100.77</ip-address>
+            <key>1</key>
+          </server-list>
+        </server>
+        <trusted-key xmlns="http://cisco.com/ns/yang/Cisco-IOS-XE-ntp">
+          <number>1</number>
+        </trusted-key>
+      </ntp>
+    </native>
+  </data>
+</rpc-reply>
