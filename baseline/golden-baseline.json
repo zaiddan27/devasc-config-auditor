@@ -1,0 +1,44 @@
+{
+  "ietf-yang-instance-data:instance-data-set": {
+    "name": "NEVER GROW OLD golden baseline v1",
+    "content-schema": {
+      "module": [
+        "Cisco-IOS-XE-native@2025-07-01"
+      ]
+    },
+    "description": [
+      "Site-specific standard values for the NEVER GROW OLD lab router: hostname, NTP server, syslog host and local user names. Security settings (banner, HTTP, SNMP, SSH, VTY, secrets) are policy rules in rules.json, not baseline values. No secrets are stored here."
+    ],
+    "content-data": {
+      "Cisco-IOS-XE-native:native": {
+        "hostname": "cat8kv-ngo",
+        "username": [
+          {
+            "name": "l1-support"
+          },
+          {
+            "name": "netadmin"
+          }
+        ],
+        "logging": {
+          "host": {
+            "ipv4-host-list": [
+              {
+                "ipv4-host": "192.0.2.50"
+              }
+            ]
+          }
+        },
+        "ntp": {
+          "server": {
+            "server-list": [
+              {
+                "ip-address": "192.0.2.10"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
