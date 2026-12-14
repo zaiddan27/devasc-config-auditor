@@ -72,6 +72,9 @@ pipeline {
         stage('Checkout') {
             steps {
                 checkout scm
+                // Start every build with an empty reports/ folder, so a build that stops early
+                // never publishes test results or exports left over from the previous build.
+                dir('reports') { deleteDir() }
                 script {
                     // cmd.exe eats a lone %, so on Windows the format letters need %% (doubled).
                     String pct = isUnix() ? '%' : '%%'
@@ -139,8 +142,9 @@ pipeline {
                     script {
                         int rc = runStatus(venvPy() + ' main.py audit --notify --export json,html')
                         if (rc == 1) {
-                            currentBuild.result = 'UNSTABLE'
-                            echo 'Live audit: drift found (build marked UNSTABLE, not failed).'
+                            // unstable() marks this stage yellow in Stage View as well as the build,
+                            // so it is clear in the demo where the drift came from.
+                            unstable(message: 'Live audit: drift found (build marked UNSTABLE, not failed)')
                         } else if (rc != 0) {
                             error "Live audit failed with exit code ${rc} (config or NETCONF error)"
                         }
