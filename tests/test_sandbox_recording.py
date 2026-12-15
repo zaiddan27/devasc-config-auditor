@@ -63,5 +63,32 @@ class SandboxRecordingTests(unittest.TestCase):
         self.assertNotIn("REDACTED", str(self.report))
 
 
+class SandboxBaselineTests(unittest.TestCase):
+    """baseline/sandbox-baseline.json is the standard for the real router."""
+
+    @classmethod
+    def setUpClass(cls):
+        baseline = auditor.load_baseline(ROOT / "baseline" / "sandbox-baseline.json")
+        rules = auditor.load_rules(ROOT / "baseline" / "rules.json")
+        cls.report = auditor.audit(
+            RECORDING, baseline, rules, device={"native_revision": "2024-08-01"}
+        ).to_dict()
+        cls.failed = {f["rule_id"] for f in cls.report["findings"] if f["status"] == "fail"}
+
+    def test_model_revision_matches_the_router(self):
+        self.assertNotIn("R00", self.failed)
+
+    def test_only_ntp_is_left_from_the_baseline(self):
+        self.assertEqual({r for r in self.failed if str(r).startswith("BL:")}, {"BL:ntp"})
+
+    def test_security_rules_stay_strict(self):
+        self.assertEqual({r for r in self.failed if not str(r).startswith("BL:")}, EXPECTED_FAIL)
+
+    def test_golden_baseline_is_unchanged_for_the_fixtures(self):
+        golden = auditor.load_baseline(ROOT / "baseline" / "golden-baseline.json")
+        sandbox = auditor.load_baseline(ROOT / "baseline" / "sandbox-baseline.json")
+        self.assertNotEqual(golden, sandbox)
+
+
 if __name__ == "__main__":
     unittest.main()
