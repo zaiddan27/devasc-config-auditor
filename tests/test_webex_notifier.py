@@ -208,6 +208,17 @@ class FingerprintTests(unittest.TestCase):
                 f["actual"] = "changed"
         self.assertEqual(wn.fingerprint(a), wn.fingerprint(b))
 
+    def test_changes_when_device_changes(self):
+        a = load_report()
+        b = load_report()
+        b["device"]["host"] = "other-router.example.net"
+        self.assertNotEqual(wn.fingerprint(a), wn.fingerprint(b))
+
+    def test_missing_device_still_works(self):
+        report = load_report()
+        del report["device"]
+        self.assertEqual(len(wn.fingerprint(report)), 64)
+
 
 class NotifyIfDriftTests(unittest.TestCase):
     def setUp(self):
@@ -223,6 +234,24 @@ class NotifyIfDriftTests(unittest.TestCase):
         )
         self.assertEqual((result.sent, result.reason), (False, "disabled"))
         self.assertEqual(session.calls, [])
+
+    def test_same_drift_on_second_device_is_not_a_duplicate(self):
+        first = load_report()
+        second = load_report()
+        second["device"]["host"] = "other-router.example.net"
+        wn.notify_if_drift(
+            first,
+            self.settings,
+            state_path=self.state,
+            session=FakeSession(FakeResponse(200, {"id": "m1"})),
+        )
+        result = wn.notify_if_drift(
+            second,
+            self.settings,
+            state_path=self.state,
+            session=FakeSession(FakeResponse(200, {"id": "m2"})),
+        )
+        self.assertEqual((result.sent, result.reason), (True, "sent"))
 
     def test_compliant_sends_nothing(self):
         report = load_report()

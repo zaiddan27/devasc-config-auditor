@@ -185,13 +185,18 @@ def send_message(
 
 
 def fingerprint(report: dict) -> str:
-    """sha256 over the sorted (rule_id, actual) pairs of failed findings."""
+    """sha256 over the device and the sorted (rule_id, actual) pairs of failed findings.
+
+    The device is part of it, so the same drift on two devices still sends two alerts.
+    """
+    device = report.get("device") or {}
+    who = str(device.get("host") or device.get("hostname") or "")
     pairs = sorted(
         (str(f.get("rule_id")), json.dumps(f.get("actual"), sort_keys=True, default=str))
         for f in report.get("findings", [])
         if f.get("status") == "fail"
     )
-    return hashlib.sha256(json.dumps(pairs).encode("utf-8")).hexdigest()
+    return hashlib.sha256(json.dumps([who, pairs]).encode("utf-8")).hexdigest()
 
 
 def _read_state(path: Path) -> dict:
