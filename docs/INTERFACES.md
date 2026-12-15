@@ -77,7 +77,7 @@ class NetconfError(Exception): ...    # friendly message, never contains the pas
 class DeviceInfo:
     host: str
     hostname: str | None              # from <native><hostname> in the reply
-    native_revision: str | None       # e.g. "2025-07-01", from the hello capabilities
+    native_revision: str | None       # e.g. "2025-07-01", from the hello, else from the YANG library (RFC 8525)
     capabilities: tuple[str, ...]
 
 @dataclass(frozen=True)

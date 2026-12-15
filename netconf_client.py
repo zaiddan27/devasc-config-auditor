@@ -2,7 +2,8 @@
 
 In plain words: this module logs in to the router over NETCONF (SSH, port 830),
 asks for the running-config with a <get-config> RPC, and hands the XML back.
-That is all it does. It only ever READS. It never calls edit_config,
+If the hello does not list the Cisco-IOS-XE-native revision, it also reads it from the
+device's YANG library with a <get>. It only ever READS. It never calls edit_config,
 copy_config, delete_config, commit or lock, so the audit cannot change the device.
 See docs/INTERFACES.md for the contract.
 """
@@ -30,6 +31,8 @@ from config import DeviceSettings
 
 NATIVE_NS = "http://cisco.com/ns/yang/Cisco-IOS-XE-native"
 NATIVE_MODULE = "Cisco-IOS-XE-native"
+YANG_LIBRARY_NS = "urn:ietf:params:xml:ns:yang:ietf-yang-library"
+YANG_LIBRARY_CAP = "urn:ietf:params:netconf:capability:yang-library:"
 
 # Top-level <native> children we pull with the subtree filter. Checked against the
 # Cisco-IOS-XE-native YANG model (IOS XE 17.18.1, revision 2025-07-01); see the
@@ -90,6 +93,52 @@ def parse_module_revision(capabilities: Iterable[str], module: str = NATIVE_MODU
     return None
 
 
+def yang_library_filters(module: str = NATIVE_MODULE) -> tuple[str, str]:
+    """Subtree filters for one module's revision in the YANG library.
+
+    YANG 1.1 modules such as Cisco-IOS-XE-native are not listed in the hello
+    (RFC 7950, section 5.6.4); the device lists them in its YANG library instead.
+    First the RFC 8525 tree (yang-library), then the older RFC 7895 tree (modules-state).
+    """
+    wanted = f"<module><name>{module}</name><revision/></module>"
+    return (
+        f'<yang-library xmlns="{YANG_LIBRARY_NS}"><module-set>{wanted}</module-set></yang-library>',
+        f'<modules-state xmlns="{YANG_LIBRARY_NS}">{wanted}</modules-state>',
+    )
+
+
+def parse_library_revision(xml: str, module: str = NATIVE_MODULE) -> str | None:
+    """Return the module's revision from a YANG library reply, or None."""
+    try:
+        root = ET.fromstring(xml)
+    except ET.ParseError:
+        return None
+    for node in root.iter(f"{{{YANG_LIBRARY_NS}}}module"):
+        name = node.findtext(f"{{{YANG_LIBRARY_NS}}}name")
+        revision = node.findtext(f"{{{YANG_LIBRARY_NS}}}revision")
+        if name == module and revision and revision.strip():
+            return revision.strip()
+    return None
+
+
+def _revision_from_yang_library(m: Any, capabilities: Iterable[str]) -> str | None:
+    """Ask the YANG library for the native revision (read-only <get>).
+
+    Only a nice-to-have for rule R00, so it never fails the audit: any error gives None.
+    """
+    if not any(cap.startswith(YANG_LIBRARY_CAP) for cap in capabilities):
+        return None
+    for subtree in yang_library_filters():
+        try:
+            reply = m.get(filter=("subtree", subtree))
+            revision = parse_library_revision(getattr(reply, "data_xml", None) or reply.xml)
+        except Exception:  # noqa: BLE001 - the running-config is already read; R00 just fails
+            continue
+        if revision:
+            return revision
+    return None
+
+
 def _hostname_from_xml(xml: str) -> str | None:
     """Return <native><hostname> text from the reply, or None if it is not there."""
     try:
@@ -111,6 +160,7 @@ def fetch_running_config(
 
     manager_factory defaults to ncclient.manager.connect; tests inject a fake.
     Uses get_config(source="running", filter=("subtree", native_filter(sections))).
+    The native revision comes from the hello, or else from the YANG library (read-only <get>).
     Wraps auth failure, SSH/connection errors, timeouts and RPC errors in NetconfError.
     """
     connect = manager_factory or manager.connect
@@ -130,6 +180,9 @@ def fetch_running_config(
             capabilities = tuple(str(c) for c in m.server_capabilities)
             reply = m.get_config(source="running", filter=("subtree", native_filter(sections)))
             xml = getattr(reply, "data_xml", None) or reply.xml
+            revision = parse_module_revision(capabilities) or _revision_from_yang_library(
+                m, capabilities
+            )
     except AuthenticationError as err:
         raise NetconfError("login rejected - check NETCONF_USERNAME/PASSWORD") from err
     except TimeoutExpiredError as err:
@@ -155,7 +208,7 @@ def fetch_running_config(
     device = DeviceInfo(
         host=settings.host,
         hostname=_hostname_from_xml(xml),
-        native_revision=parse_module_revision(capabilities),
+        native_revision=revision,
         capabilities=capabilities,
     )
     fetched_at = datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
