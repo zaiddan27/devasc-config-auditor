@@ -42,6 +42,11 @@ Tasks for tonight, from the Dec 15 step list:
 - John Patrick: push the fingerprint fix to #19, answer Elijah's 2 comments, create the Webex bot and L1 Support space (#13).
 - Elijah: push the fixes for Jerome's 2 comments to #3, start the sprint log (#15).
 
+Discussed:
+- John Patrick asked everyone for their Webex username or email, to invite them to the L1 Support space.
+- John Patrick gave Jerome the bot access token and the L1 room ID for Jenkins.
+- Jerome asked Francis to review #24, his NETCONF fix from the real sandbox test, and to tune the baseline to the real device for #12 tomorrow.
+
 **Done**
 - 20:48 Francis renamed #20 to "Add compliance engine, 18 rules and YANG path check".
 - 20:48 Elijah pushed 85e3550 to #3: `record` refuses to overwrite an existing file unless `--force` is given (the menu asks first), and export file names use UTC like `fetched_at`. 4 new tests. Answered both of Jerome's comments.
@@ -49,15 +54,18 @@ Tasks for tonight, from the Dec 15 step list:
 - 20:53 John Patrick pushed 2d07a98 to #19: the alert fingerprint includes the device host, with 3 new tests. Answered both of Elijah's comments.
 - 20:56–20:57 Jerome merged #1 → #20 → #19 → #3 → #2 → #21 into main.
 - Elijah opened #23 (this sprint log).
+- 21:20 Jerome opened #24 (read the native model revision from the YANG library; add a real sandbox recording), after the first real sandbox test.
 
 **Decisions**
 - The Webex 5xx retry stays: a duplicate alert is better than L1 missing one, and the retries are limited.
 - The duplicate check counts the device, so the same drift on two routers gives two alerts.
 - `record` never replaces a recording without `--force`, and all times in file names and reports are UTC.
 - Merge order #1 → #20 → #19 → #3 → #2 → #21.
+- #12: tune the golden baseline to the real sandbox (revision 2024-08-01, hostname Cat8kv, user admin, logging host 10.10.10.200; details in #24). The security rules stay strict, because those are real findings and they are the drift we demo.
 
 **Blockers**
-- #13 (Webex bot and L1 Support space) is still open, so `audit --notify` cannot be tested against the real space yet.
+- #24 needs Francis's review before it can be merged.
+- The team still has to be invited to the L1 Support space, and `audit --notify` has not been tested with the new token yet.
 - #22 (Jenkinsfile reads the baseline revision) is still open. It is no longer blocked now that #20 is merged.
 
 ---
