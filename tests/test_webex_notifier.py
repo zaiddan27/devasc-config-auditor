@@ -72,7 +72,41 @@ class FormatAlertTests(unittest.TestCase):
         finding["check"] = "max"
         finding["actual"] = None
         finding["expected"] = 10
-        self.assertIn("expected: `10` / actual: `None`", wn.format_alert(report))
+        self.assertIn("expected: `\u2264 10` / actual: `not set`", wn.format_alert(report))
+
+    def test_no_python_text_in_alert(self):
+        report = load_report()
+        r03 = next(f for f in report["findings"] if f["rule_id"] == "R03")
+        r03["actual"] = {"type": "***", "secret": "***"}
+        r03["expected"] = {"server": {"server-list": [{"ip-address": "192.0.2.10"}]}}
+        r03["check"] = "equals"
+        text = wn.format_alert(report)
+        self.assertIn("expected: `192.0.2.10` / actual: `set (hidden)`", text)
+        for python_text in ("None", "{'", "['", "True", "False"):
+            self.assertNotIn(python_text, text)
+
+    def test_plain_values(self):
+        self.assertEqual(wn.plain(None), "not set")
+        self.assertEqual(wn.plain(True), "true")
+        self.assertEqual(wn.plain(["true"]), "true")
+        self.assertEqual(wn.plain([["a", "b"], "a", None]), "a, b")
+        self.assertEqual(wn.plain({"secret": "***", "type": "9"}), "***, 9")
+        self.assertEqual(wn.plain({"type": "***", "secret": "***"}), "set (hidden)")
+        self.assertEqual(wn.plain([]), "not set")
+
+    def test_expected_wording_matches_terminal(self):
+        cases = [
+            ("between", [1, 10], "1\u201310"),
+            ("present", None, "set"),
+            ("nonempty", None, "any value"),
+            ("absent", None, "not set"),
+            ("not_in", ["true"], "not: true"),
+            ("equals", None, "not set"),
+        ]
+        for check, expected, words in cases:
+            with self.subTest(check=check):
+                finding = {"check": check, "expected": expected}
+                self.assertEqual(wn.describe_expected(finding), words)
 
     def test_masked_value_kept(self):
         report = load_report()

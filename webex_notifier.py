@@ -56,15 +56,67 @@ def _failed(report: dict) -> list[dict]:
     )
 
 
+def _leaves(value: Any) -> list:
+    """Every plain value inside nested dicts and lists, in order."""
+    if isinstance(value, dict):
+        return [leaf for item in value.values() for leaf in _leaves(item)]
+    if isinstance(value, (list, tuple)):
+        return [leaf for item in value for leaf in _leaves(item)]
+    return [value]
+
+
+def plain(value: Any) -> str:
+    """A report value as words L1 can read: no None, no Python brackets or quotes.
+
+    None -> "not set", True -> "true", lists and nested dicts -> "a, b",
+    a value whose parts are all masked (***) -> "set (hidden)".
+    """
+    if value is None:
+        return "not set"
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (dict, list, tuple)):
+        parts: list[str] = []
+        for leaf in _leaves(value):
+            if leaf is None:
+                continue
+            text = plain(leaf)
+            if text not in parts:
+                parts.append(text)
+        if not parts:
+            return "not set"
+        if isinstance(value, dict) and all(part == "***" for part in parts):
+            return "set (hidden)"
+        return ", ".join(parts)
+    return str(value)
+
+
+def describe_expected(finding: dict) -> str:
+    """What the rule wanted, in the same words as the terminal table."""
+    check = finding.get("check")
+    expected = finding.get("expected")
+    if check == "not_in":
+        return "not: " + plain(expected)
+    if check == "between" and isinstance(expected, (list, tuple)) and len(expected) == 2:
+        return f"{expected[0]}\u2013{expected[1]}"
+    if check == "max":
+        return f"\u2264 {plain(expected)}"
+    if check == "present":
+        return "set"
+    if check == "nonempty":
+        return "any value"
+    if check == "absent":
+        return "not set"
+    if check == "all_present":
+        return f"every item has {plain(expected)}"
+    return plain(expected)
+
+
 def _finding_lines(finding: dict) -> str:
     tag = _SEVERITY_TAGS.get(finding.get("severity"), str(finding.get("severity")))
-    expected = finding.get("expected")
-    if finding.get("check") == "not_in":
-        values = expected if isinstance(expected, list) else [expected]
-        expected = "not: " + ", ".join(str(v) for v in values)
     lines = [
         f"- {tag} **{finding.get('rule_id')}** {finding.get('title')}",
-        f"  - expected: `{expected}` / actual: `{finding.get('actual')}`",
+        f"  - expected: `{describe_expected(finding)}` / actual: `{plain(finding.get('actual'))}`",
     ]
     if finding.get("remediation"):
         lines.append(f"  - fix: `{finding['remediation']}`")
