@@ -6,7 +6,7 @@ Run it with no arguments for a small menu, or use a command:
     python main.py audit  [--offline FILE] [--revision REV] [--baseline FILE] [--rules FILE]
                           [--notify] [--force-notify] [--failed-only]
                           [--export json,csv,html] [--out-dir DIR]
-    python main.py record --out FILE
+    python main.py record [--out FILE] [--force]
 
 Exit codes: 0 compliant, 1 drift found, 2 error (bad config, NETCONF failure, bad file).
 The audit only reads the device. It never changes anything.
@@ -127,6 +127,12 @@ def cmd_audit(args: argparse.Namespace) -> int:
 
 
 def cmd_record(args: argparse.Namespace) -> int:
+    # A recording is a real device reply, so never replace one by accident.
+    # Checked before connecting, so a refused run does not touch the device.
+    if Path(args.out).exists() and not getattr(args, "force", False):
+        raise FileExistsError(
+            f"{args.out} already exists. Use --force to overwrite it, or choose another --out."
+        )
     settings = config.load_device_settings()
     result = netconf_client.fetch_running_config(settings)
     path = netconf_client.save_fixture(result, args.out)
@@ -154,6 +160,7 @@ def _namespace(**overrides) -> argparse.Namespace:
         "failed_only": False,
         "out_dir": "reports",
         "out": None,
+        "force": False,
     }
     values.update(overrides)
     return argparse.Namespace(**values)
@@ -192,8 +199,15 @@ def interactive_menu() -> int:
                 fmt = input("Format (json, csv, html): ").strip()
                 console.print(f"Saved: {ui.export_report(last_report, fmt)}")
             elif choice == "5":
-                out = input(f"Save to file [{DEFAULT_RECORD}]: ").strip()
-                cmd_record(_namespace(out=out or DEFAULT_RECORD))
+                out = input(f"Save to file [{DEFAULT_RECORD}]: ").strip() or DEFAULT_RECORD
+                force = False
+                if Path(out).exists():
+                    answer = input(f"{out} already exists. Overwrite it? [y/N]: ").strip()
+                    if answer.lower() not in ("y", "yes"):
+                        console.print("Not recorded. The existing file was kept.")
+                        continue
+                    force = True
+                cmd_record(_namespace(out=out, force=force))
             else:
                 console.print("[yellow]Please pick 0-5.[/yellow]")
         except HANDLED_ERRORS as exc:
@@ -241,6 +255,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="FILE",
         help=f"where to save the reply (default {DEFAULT_RECORD}; it contains device secrets)",
     )
+    record.add_argument("--force", action="store_true", help="overwrite FILE if it already exists")
     return parser
 
 

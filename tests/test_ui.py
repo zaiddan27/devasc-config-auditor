@@ -7,7 +7,9 @@ import json
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
+from datetime import UTC, datetime
 from pathlib import Path
+from unittest.mock import patch
 
 from rich.console import Console
 
@@ -172,6 +174,14 @@ class ExportTests(unittest.TestCase):
         path = ui.export_report(report, "json", self.out)
         self.assertRegex(path.name, r"^audit-[A-Za-z0-9._-]+-\d{8}-\d{6}\.json$")
         self.assertEqual(path.parent, self.out)
+
+    def test_file_name_uses_utc(self):
+        fixed = datetime(2026, 12, 15, 4, 5, 6, tzinfo=UTC)
+        with patch("ui.datetime") as fake:
+            fake.now.return_value = fixed
+            path = ui.export_report(self.report, "json", self.out)
+        fake.now.assert_called_once_with(UTC)
+        self.assertEqual(path.name, "audit-cat8kv-ngo-20261215-040506.json")
 
     def test_unknown_format_raises(self):
         with self.assertRaises(ValueError):

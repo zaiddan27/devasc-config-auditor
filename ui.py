@@ -17,7 +17,7 @@ import csv
 import html
 import json
 import re
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -311,7 +311,8 @@ def _file_stem(report: dict) -> str:
     device = report.get("device", {})
     who = device.get("hostname") or device.get("host") or "device"
     who = re.sub(r"[^A-Za-z0-9._-]+", "_", str(who)).strip("._") or "device"
-    return f"audit-{who}-{datetime.now().strftime('%Y%m%d-%H%M%S')}"
+    # UTC, the same clock as fetched_at in the report and the Webex alert.
+    return f"audit-{who}-{datetime.now(UTC).strftime('%Y%m%d-%H%M%S')}"
 
 
 def _csv_cell(value: Any) -> str:

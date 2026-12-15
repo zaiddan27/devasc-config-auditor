@@ -1,6 +1,7 @@
 """Tests for main.py. The other modules are patched, so no network or device is needed."""
 
 import json
+import os
 import tempfile
 import unittest
 import xml.etree.ElementTree as ET
@@ -188,6 +189,30 @@ class ShowRecordTests(MainTestCase):
         render.assert_called_once()
         self.assertEqual(render.call_args.args[0], {"hostname": "x"})
 
+    def test_record_refuses_to_overwrite_and_skips_the_device(self):
+        existing = Path(self.tmp.name) / "old.xml"
+        existing.write_text("<keep/>", encoding="utf-8")
+        with (
+            patch("main.config.load_device_settings") as settings,
+            patch("main.netconf_client.fetch_running_config") as fetch,
+        ):
+            self.assertEqual(main.main(["record", "--out", str(existing)]), 2)
+        settings.assert_not_called()
+        fetch.assert_not_called()
+        self.assertEqual(existing.read_text(encoding="utf-8"), "<keep/>")
+
+    def test_record_force_overwrites(self):
+        existing = Path(self.tmp.name) / "old.xml"
+        existing.write_text("<keep/>", encoding="utf-8")
+        result = SimpleNamespace(xml="<data/>")
+        with (
+            patch("main.config.load_device_settings"),
+            patch("main.netconf_client.fetch_running_config", return_value=result),
+            patch("main.netconf_client.save_fixture", return_value=existing) as save,
+        ):
+            self.assertEqual(main.main(["record", "--out", str(existing), "--force"]), 0)
+        save.assert_called_once_with(result, str(existing))
+
     def test_record_saves_fixture(self):
         result = SimpleNamespace(xml="<data/>")
         with (
@@ -199,6 +224,10 @@ class ShowRecordTests(MainTestCase):
         save.assert_called_once_with(result, "f.xml")
 
     def test_record_defaults_to_reports_dir_and_warns(self):
+        # Run in an empty folder, so an earlier real recording in reports/ cannot block this test.
+        cwd = os.getcwd()
+        os.chdir(self.tmp.name)
+        self.addCleanup(os.chdir, cwd)
         result = SimpleNamespace(xml="<data/>")
         with (
             patch("main.config.load_device_settings"),
@@ -220,6 +249,17 @@ class MenuTests(MainTestCase):
         with patch("builtins.input", side_effect=["2", DRIFT_XML, "2025-07-01", "0"]):
             self.assertEqual(main.main([]), 0)
         self.assertEqual(self.audit.call_count, 1)
+
+    def test_menu_record_keeps_existing_file_unless_confirmed(self):
+        existing = Path(self.tmp.name) / "old.xml"
+        existing.write_text("<keep/>", encoding="utf-8")
+        with (
+            patch("builtins.input", side_effect=["5", str(existing), "n", "0"]),
+            patch("main.netconf_client.fetch_running_config") as fetch,
+        ):
+            self.assertEqual(main.main([]), 0)
+        fetch.assert_not_called()
+        self.assertEqual(existing.read_text(encoding="utf-8"), "<keep/>")
 
     def test_menu_survives_error(self):
         with patch("builtins.input", side_effect=["2", "missing.xml", "", "0"]):
