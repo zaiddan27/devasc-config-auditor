@@ -72,7 +72,7 @@ Then continue with A3 at <http://localhost:8080>. In the VM, use ngrok inside th
 
 | ID | Kind | Value |
 |---|---|---|
-| `netconf-device` | Username with password | IOS XE username and password (only used when `LIVE_AUDIT` is ticked) |
+| `netconf-device` | Username with password | Your own login for the DevNet Catalyst 8000v Always-On sandbox (only used when `LIVE_AUDIT` is ticked). It changes each time the sandbox is launched again. |
 | `webex-bot-token` | Secret text | Webex bot access token |
 | `webex-room-id` | Secret text | Webex room ID |
 
@@ -91,7 +91,7 @@ Optional: a **Multibranch Pipeline** job builds every branch and pull request wi
 
 ## 3. Check the build
 
-All stages should go green: Checkout, Setup, Lint, Unit tests, Offline audit demo. "Live audit" is skipped unless you use **Build with Parameters** and tick `LIVE_AUDIT`. A live run that finds drift is marked yellow (UNSTABLE), not red, and the L1 drift alert is sent to Webex (`--notify`; the build result stays the same even if Webex is down), so the three credentials in step 1 must all exist.
+All stages should go green: Checkout, Setup, Lint, Unit tests, Offline audit demo. "Live audit" is skipped unless you use **Build with Parameters** and tick `LIVE_AUDIT`. The live run audits `devnetsandboxiosxec8k.cisco.com` against `baseline/sandbox-baseline.json` (the real router's own values); the offline demo uses `baseline/golden-baseline.json`, which matches the test fixtures. A live run that finds drift is marked yellow (UNSTABLE), not red, and the L1 drift alert is sent to Webex (`--notify`; the build result stays the same even if Webex is down), so the three credentials in step 1 must all exist.
 
 ## 4. GitHub webhook with ngrok
 
@@ -145,7 +145,7 @@ curl.exe -s -u $u -H "$($crumb.crumbRequestField): $($crumb.crumb)" -X POST -F "
 | Webhook shows 200 but no build | Job must have **GitHub hook trigger for GITScm polling** ticked and the first build must have run once. Branch must match `*/main`. |
 | Webhook delivery times out | ngrok not running, or the URL changed. Restart ngrok and update the webhook. |
 | ngrok "Visit Site" warning page | Only shown to browsers. Webhooks are not affected. |
-| Offline audit demo fails with R00 (compliant file exits 1) | The `BASELINE_REVISION` value in the `Jenkinsfile` `environment` block does not match the content-schema module revision in `baseline/golden-baseline.json`. Make them equal. |
+| Offline audit demo fails with R00 (compliant file exits 1) | The stage reads the model revision from the `content-schema` of `baseline/golden-baseline.json` (`Cisco-IOS-XE-native@YYYY-MM-DD`). Check that line is there and that the fixtures were written for that revision. |
 | `Webex notification skipped` | Create `webex-bot-token` and `webex-room-id` (Secret text) with those exact IDs. |
 | `Live audit` fails with exit 2 | Missing or wrong `netconf-device` credential, or the device is unreachable. Live audit also needs `webex-bot-token` and `webex-room-id`. |
 | Build waits forever for an executor | An earlier build is still running (`disableConcurrentBuilds`). Abort it. |

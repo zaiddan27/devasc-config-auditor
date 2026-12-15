@@ -28,6 +28,17 @@ String runOut(String cmd) {
     return bat(script: '@' + cmd, returnStdout: true).trim()
 }
 
+// The Cisco-IOS-XE-native revision a baseline was written for, read from its
+// "content-schema" (RFC 9195), e.g. "Cisco-IOS-XE-native@2025-07-01" -> "2025-07-01".
+// One place to change: re-recording a baseline updates the offline runs too (#22).
+// Only the content-schema "module" list counts, not a note that mentions a revision.
+// (readJSON would need the extra Pipeline Utility Steps plugin.)
+@NonCPS
+String nativeRevision(String baselineJson) {
+    def m = baselineJson =~ /"content-schema"\s*:\s*\{\s*"module"\s*:\s*\[[^\]]*?"Cisco-IOS-XE-native@(\d{4}-\d{2}-\d{2})"/
+    return m.find() ? m.group(1) : null
+}
+
 // Path of the Python inside our virtual environment (differs per OS).
 String venvPy() {
     return isUnix() ? '.venv/bin/python' : '.venv\\Scripts\\python.exe'
@@ -61,10 +72,11 @@ pipeline {
         PYTHONUTF8 = '1'                               // so rich tables print fine on Windows
         PYTHONIOENCODING = 'utf-8'
         COLUMNS = '120'                                // keep rich tables from wrapping in the log
-        NETCONF_HOST = 'sandbox-iosxe-latest-1.cisco.com' // device used by the Live audit stage
-        // Model revision for OFFLINE runs (no device to ask). Must match the content-schema
-        // module revision in baseline/golden-baseline.json, or check R00 fails.
-        BASELINE_REVISION = '2025-07-01'
+        NETCONF_HOST = 'devnetsandboxiosxec8k.cisco.com' // DevNet Catalyst 8000v Always-On (Live audit)
+        // Two baselines: the golden one matches the hand-built test fixtures (offline demo),
+        // the sandbox one holds the real router's own values (live audit).
+        OFFLINE_BASELINE = 'baseline/golden-baseline.json'
+        LIVE_BASELINE = 'baseline/sandbox-baseline.json'
     }
 
     stages {
@@ -116,11 +128,17 @@ pipeline {
             // "drift" file), exit 0 = compliant (expected for the "compliant" file).
             steps {
                 script {
-                    int rc = runStatus(venvPy() + " main.py audit --offline tests/fixtures/running_drift.xml --revision ${env.BASELINE_REVISION} --out-dir reports --export json")
+                    // A saved reply has no device to ask, so the revision comes from the baseline.
+                    String rev = nativeRevision(readFile(env.OFFLINE_BASELINE))
+                    if (!rev) {
+                        error "No Cisco-IOS-XE-native@YYYY-MM-DD module in ${env.OFFLINE_BASELINE}"
+                    }
+                    echo "Offline model revision (from ${env.OFFLINE_BASELINE}): ${rev}"
+                    int rc = runStatus(venvPy() + " main.py audit --offline tests/fixtures/running_drift.xml --revision ${rev} --out-dir reports --export json")
                     if (rc != 1) {
                         error "Drift fixture should exit 1 (drift found) but exited ${rc}"
                     }
-                    rc = runStatus(venvPy() + " main.py audit --offline tests/fixtures/running_compliant.xml --revision ${env.BASELINE_REVISION} --out-dir reports --export json")
+                    rc = runStatus(venvPy() + " main.py audit --offline tests/fixtures/running_compliant.xml --revision ${rev} --out-dir reports --export json")
                     if (rc != 0) {
                         error "Compliant fixture should exit 0 but exited ${rc}"
                     }
@@ -140,7 +158,7 @@ pipeline {
                                  string(credentialsId: 'webex-bot-token', variable: 'WEBEX_BOT_TOKEN'),
                                  string(credentialsId: 'webex-room-id', variable: 'WEBEX_ROOM_ID')]) {
                     script {
-                        int rc = runStatus(venvPy() + ' main.py audit --notify --export json,html')
+                        int rc = runStatus(venvPy() + " main.py audit --baseline ${env.LIVE_BASELINE} --notify --export json,html")
                         if (rc == 1) {
                             // unstable() marks this stage yellow in Stage View as well as the build,
                             // so it is clear in the demo where the drift came from.
