@@ -31,8 +31,10 @@ from netconf_client import (  # noqa: E402
     NetconfError,
     fetch_running_config,
     native_filter,
+    parse_library_revision,
     parse_module_revision,
     save_fixture,
+    yang_library_filters,
 )
 
 FIXTURES = ROOT / "tests" / "fixtures"
@@ -56,10 +58,19 @@ class FakeReply:
 class FakeManager:
     """Stands in for ncclient's manager: records calls, can fail on demand."""
 
-    def __init__(self, error: Exception | None = None, reply: FakeReply | None = None) -> None:
+    def __init__(
+        self,
+        error: Exception | None = None,
+        reply: FakeReply | None = None,
+        capabilities: list[str] | None = None,
+        library_replies: list | None = None,
+    ) -> None:
         self.error = error
         self.reply = reply or FakeReply(RUNNING_XML)
-        self.server_capabilities = list(CAPABILITIES)
+        self.server_capabilities = list(CAPABILITIES if capabilities is None else capabilities)
+        # One entry per <get>: a FakeReply, or an exception to raise.
+        self.library_replies = list(library_replies or [])
+        self.get_calls: list[dict] = []
         self.get_config_calls: list[dict] = []
         self.write_calls: list[str] = []
         self.connect_kwargs: dict | None = None
@@ -81,6 +92,13 @@ class FakeManager:
         if self.error is not None:
             raise self.error
         return self.reply
+
+    def get(self, filter=None):  # noqa: A002 - ncclient's own name
+        self.get_calls.append({"filter": filter})
+        answer = self.library_replies.pop(0) if self.library_replies else FakeReply("<data/>")
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
 
     def _forbidden(self, name):
         self.write_calls.append(name)
@@ -206,6 +224,74 @@ class FetchTests(unittest.TestCase):
     def test_unparseable_reply_gives_no_hostname(self):
         result, _ = self.fetch(reply=FakeReply("not xml"))
         self.assertIsNone(result.device.hostname)
+
+
+# IOS XE 17.15 (DevNet Cat8000V sandbox, 15 Dec 2026): the hello has no Cisco-IOS-XE-native
+# entry, only the YANG library capability. These replies were recorded from that device.
+HELLO_WITHOUT_NATIVE = [
+    "urn:ietf:params:netconf:base:1.0",
+    "urn:ietf:params:netconf:base:1.1",
+    "urn:ietf:params:netconf:capability:yang-library:1.1?revision=2019-01-04&content-id=1",
+]
+LIBRARY_8525 = (FIXTURES / "yang_library_rfc8525.xml").read_text(encoding="utf-8")
+LIBRARY_7895 = (FIXTURES / "yang_library_rfc7895.xml").read_text(encoding="utf-8")
+UNKNOWN_ELEMENT_ERROR = (
+    '<rpc-error xmlns="urn:ietf:params:xml:ns:netconf:base:1.0">'
+    "<error-type>application</error-type><error-tag>unknown-element</error-tag>"
+    "<error-severity>error</error-severity></rpc-error>"
+)
+
+
+class YangLibraryTests(unittest.TestCase):
+    def fetch(self, **kwargs) -> tuple[FetchResult, FakeManager]:
+        fake = FakeManager(**kwargs)
+        return fetch_running_config(make_settings(), manager_factory=fake), fake
+
+    def test_hello_revision_wins_and_library_is_not_asked(self):
+        result, fake = self.fetch()
+        self.assertEqual(result.device.native_revision, "2025-07-01")
+        self.assertEqual(fake.get_calls, [])
+
+    def test_revision_from_rfc8525_library(self):
+        result, fake = self.fetch(
+            capabilities=HELLO_WITHOUT_NATIVE, library_replies=[FakeReply(LIBRARY_8525)]
+        )
+        self.assertEqual(result.device.native_revision, "2024-08-01")
+        kind, body = fake.get_calls[0]["filter"]
+        self.assertEqual(kind, "subtree")
+        self.assertEqual(body, yang_library_filters()[0])
+
+    def test_falls_back_to_rfc7895_modules_state(self):
+        result, fake = self.fetch(
+            capabilities=HELLO_WITHOUT_NATIVE,
+            library_replies=[FakeReply("<data/>"), FakeReply(LIBRARY_7895)],
+        )
+        self.assertEqual(result.device.native_revision, "2024-08-01")
+        self.assertEqual(len(fake.get_calls), 2)
+
+    def test_library_errors_never_fail_the_audit(self):
+        result, fake = self.fetch(
+            capabilities=HELLO_WITHOUT_NATIVE,
+            library_replies=[RPCError(ET.fromstring(UNKNOWN_ELEMENT_ERROR)), OSError("reset")],
+        )
+        self.assertIsNone(result.device.native_revision)
+        self.assertEqual(result.device.hostname, "cat8kv-ngo")
+        self.assertEqual(fake.write_calls, [])
+
+    def test_no_library_capability_means_no_get(self):
+        result, fake = self.fetch(capabilities=["urn:ietf:params:netconf:base:1.1"])
+        self.assertIsNone(result.device.native_revision)
+        self.assertEqual(fake.get_calls, [])
+
+    def test_parse_library_revision_ignores_other_modules(self):
+        other = LIBRARY_8525.replace("Cisco-IOS-XE-native", "Cisco-IOS-XE-other")
+        self.assertIsNone(parse_library_revision(other))
+        self.assertIsNone(parse_library_revision("not xml"))
+
+    def test_filters_are_well_formed_single_roots(self):
+        for body in yang_library_filters():
+            root = ET.fromstring(body)
+            self.assertTrue(root.tag.startswith("{urn:ietf:params:xml:ns:yang:ietf-yang-library}"))
 
 
 class ErrorTests(unittest.TestCase):
