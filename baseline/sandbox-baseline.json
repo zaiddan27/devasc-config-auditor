@@ -1,0 +1,41 @@
+{
+  "ietf-yang-instance-data:instance-data-set": {
+    "name": "NEVER GROW OLD baseline - DevNet Cat8000V sandbox",
+    "content-schema": {
+      "module": [
+        "Cisco-IOS-XE-native@2024-08-01"
+      ]
+    },
+    "description": [
+      "Site-specific standard values for the real DevNet Catalyst 8000v Always-On router (IOS XE 17.15): hostname, NTP server, syslog host and local user names. The golden baseline stays for the hand-built test fixtures. The NTP server is our standard and the router has none, so that drift is real. Security settings are policy rules in rules.json, not baseline values. No secrets are stored here."
+    ],
+    "content-data": {
+      "Cisco-IOS-XE-native:native": {
+        "hostname": "Cat8kv",
+        "username": [
+          {
+            "name": "admin"
+          }
+        ],
+        "logging": {
+          "host": {
+            "ipv4-host-list": [
+              {
+                "ipv4-host": "10.10.10.200"
+              }
+            ]
+          }
+        },
+        "ntp": {
+          "server": {
+            "server-list": [
+              {
+                "ip-address": "192.0.2.10"
+              }
+            ]
+          }
+        }
+      }
+    }
+  }
+}
