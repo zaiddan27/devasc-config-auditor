@@ -31,9 +31,11 @@ String runOut(String cmd) {
 // The Cisco-IOS-XE-native revision a baseline was written for, read from its
 // "content-schema" (RFC 9195), e.g. "Cisco-IOS-XE-native@2025-07-01" -> "2025-07-01".
 // One place to change: re-recording a baseline updates the offline runs too (#22).
+// Only the content-schema "module" list counts, not a note that mentions a revision.
+// (readJSON would need the extra Pipeline Utility Steps plugin.)
 @NonCPS
 String nativeRevision(String baselineJson) {
-    def m = baselineJson =~ /Cisco-IOS-XE-native@(\d{4}-\d{2}-\d{2})/
+    def m = baselineJson =~ /"content-schema"\s*:\s*\{\s*"module"\s*:\s*\[[^\]]*?"Cisco-IOS-XE-native@(\d{4}-\d{2}-\d{2})"/
     return m.find() ? m.group(1) : null
 }
 
