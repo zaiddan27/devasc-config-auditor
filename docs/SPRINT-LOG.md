@@ -36,10 +36,10 @@ Times are Philippine time (UTC+8). Only write what really happened.
 ## Tue Dec 15
 
 **Stand-up** (20:35, all four attended)
-Tasks for tonight, from the Dec 15 step list:
+Tasks for tonight, from the step-by-step guide Jerome sent (TEAM-STEPS-DEC15.md):
 - Jerome: merge the PRs once #1 is approved, sandbox test, first Jenkins build, add the Webex credentials to Jenkins.
 - Francis: review and approve #1, rename #20.
-- John Patrick: push the fingerprint fix to #19, answer Elijah's 2 comments, create the Webex bot and L1 Support space (#13).
+- John Patrick: push the fingerprint fix to #19, answer Elijah's 2 comments, replace the #19 description, create the Webex bot and L1 Support space (#13) and send Jerome the token and room ID privately.
 - Elijah: push the fixes for Jerome's 2 comments to #3, start the sprint log (#15).
 
 Discussed:
@@ -51,7 +51,7 @@ Discussed:
 - 20:48 Francis renamed #20 to "Add compliance engine, 18 rules and YANG path check".
 - 20:48 Elijah pushed 85e3550 to #3: `record` refuses to overwrite an existing file unless `--force` is given (the menu asks first), and export file names use UTC like `fetched_at`. 4 new tests. Answered both of Jerome's comments.
 - 20:50 Francis approved #1 (NETCONF client).
-- 20:53 John Patrick pushed 2d07a98 to #19: the alert fingerprint includes the device host, with 3 new tests. Answered both of Elijah's comments.
+- 20:53 John Patrick pushed 2d07a98 to #19: the alert fingerprint includes the device host, with 3 new tests. Answered both of Elijah's comments and replaced the #19 description.
 - 20:56–20:57 Jerome merged #1 → #20 → #19 → #3 → #2 → #21 into main.
 - Elijah opened #23 (this sprint log).
 - 21:20 Jerome opened #24 (read the native model revision from the YANG library; add a real sandbox recording), after the first real sandbox test.
