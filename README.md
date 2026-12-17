@@ -1,8 +1,10 @@
 # Automated Network Configuration Auditor
 
-This tool checks a Cisco IOS XE router for configuration drift. It pulls the running-config over NETCONF (port 830) and compares it to a YANG-modelled golden baseline. It also runs 18 security rules mapped to CIS, NIST SP 800-53 and DISA STIG. It shows the result in the terminal and can export a report. When it finds drift, it alerts Level 1 support in a Webex space. Jenkins runs the checks on every push to GitHub.
+This tool checks a Cisco IOS XE router for configuration drift. It pulls the running-config over NETCONF (port 830) and compares it to a YANG-modelled golden baseline. It also runs 18 security rules mapped to CIS, NIST SP 800-53 and DISA STIG. It shows the result in the terminal and can export a report. When it finds drift, it alerts Level 1 support in a Webex space. Jenkins runs the tests and an offline audit on every change to `main`, and can audit the live router.
 
 Course: IT26210 System Integration and Architecture, Cisco Networking Academy DevNet Associate (DEVASC). Team NEVER GROW OLD.
+
+Release: [v1.0.0](https://github.com/zaiddan27/devasc-config-auditor/releases/tag/v1.0.0) · Board: [Config Auditor – Final Sprint](https://github.com/users/zaiddan27/projects/2) · Sprint log: [docs/SPRINT-LOG.md](docs/SPRINT-LOG.md)
 
 ## Team
 
@@ -73,11 +75,11 @@ cp .env.example .env
 Get the lab login from the Cisco DevNet Sandbox:
 
 1. Go to <https://developer.cisco.com/sandbox> and sign in.
-2. Open **IOS XE on Cat8kv Always On**.
-3. Open the access details. Copy the host, username and password into `.env`.
+2. Open **Catalyst 8000v Always On** and click **Launch**. Each launch gives you your own login for about 6 hours.
+3. Copy the username and password from the sandbox page into `.env`.
 
 ```
-NETCONF_HOST=sandbox-iosxe-latest-1.cisco.com
+NETCONF_HOST=devnetsandboxiosxec8k.cisco.com
 NETCONF_PORT=830
 NETCONF_USERNAME=<from the sandbox page>
 NETCONF_PASSWORD=<from the sandbox page>
@@ -182,9 +184,24 @@ python -m pytest -q
 ruff check .
 ```
 
-The tests are `unittest.TestCase` classes. They need no device and no network. They use `unittest.mock` and two XML fixtures in `tests/fixtures/`.
+The tests are `unittest.TestCase` classes (201 tests). They need no device and no network. They use `unittest.mock` and the XML fixtures in `tests/fixtures/`:
 
-The fixtures are hand-built. We wrote them to match the `Cisco-IOS-XE-native` 17.18.1 YANG model and checked them against the published model and real `get-config` examples. They are not recordings from our own device. A live recording from the DevNet sandbox is the next step: run `python main.py record`. It saves to `reports/recorded.xml`, which is gitignored because a real reply contains password hashes and SNMP communities.
+- `running_compliant.xml` and `running_drift.xml`: hand-built to match the `Cisco-IOS-XE-native` 17.18.1 YANG model. The compliant one must pass every check and the drift one must fail.
+- `sandbox_c8kv_17_15.xml`: a real `get-config` reply from the DevNet Catalyst 8000v (IOS XE 17.15), with secrets removed.
+- `yang_library_rfc8525.xml` and `yang_library_rfc7895.xml`: YANG library replies, for reading the model revision.
+
+`python main.py record` saves a new live reply to `reports/recorded.xml`. That folder is gitignored because a real reply contains password hashes and SNMP communities.
+
+## Results on the real router
+
+On 15 Dec 2026 we audited the DevNet **Catalyst 8000v Always On** router (IOS XE 17.15) over NETCONF, read-only:
+
+- 26 checks against the golden baseline: 9 passed, 17 failed. High findings included the plain HTTP server being on (R03) and a plain `enable password` (R07).
+- `audit --notify` sent the alert to the "L1 Support - Config Auditor" Webex space, with the fix for each failed check and the next steps for L1.
+- Jenkins build #2 ran the same live audit, marked the build UNSTABLE because drift was found, and posted "Build #2 unstable" to Webex.
+- **What the real router taught us:** IOS XE 17.15 lists its YANG 1.1 native model only in the YANG library, not in the NETCONF hello (RFC 7950 section 5.6.4), so the model revision first read as "None". The client now asks the RFC 8525 YANG library first, then RFC 7895 (#24).
+
+The router is shared with other DevNet users and its configuration changes, so the live audit now uses `baseline/sandbox-baseline.json`, written for that router. `golden-baseline.json` stays the baseline for the tests and the offline demo. Screenshots of every step are in Appendix A of the project paper.
 
 ### Jenkins CI/CD
 
@@ -195,7 +212,7 @@ The `Jenkinsfile` runs these stages:
 3. Lint (`ruff check .`)
 4. Unit tests (JUnit and coverage reports)
 5. Offline audit demo (drift fixture must exit 1, compliant fixture must exit 0)
-6. Live audit (optional, runs when the `LIVE_AUDIT` parameter is on; drift marks the build UNSTABLE)
+6. Live audit (optional, runs when the `LIVE_AUDIT` parameter is on; uses `baseline/sandbox-baseline.json`; drift marks the build UNSTABLE, a NETCONF or config error fails it)
 
 After the stages, Jenkins archives `reports/` and posts the build result to Webex with `python webex_notifier.py build ...`. Setup steps, credentials and the ngrok webhook are in [docs/JENKINS.md](docs/JENKINS.md).
 
@@ -210,14 +227,16 @@ After the stages, Jenkins archives `reports/` and posts the build result to Webe
 ├── webex_notifier.py    Webex alerts and build notices
 ├── config.py            .env and environment settings
 ├── baseline/
-│   ├── golden-baseline.json   YANG instance data (RFC 9195)
+│   ├── golden-baseline.json   YANG instance data (RFC 9195), for tests and the offline demo
+│   ├── sandbox-baseline.json  Baseline for the DevNet sandbox router (live audit)
 │   └── rules.json             Rules R01 to R18
 ├── yang/                Path list of Cisco-IOS-XE-native 17.18.1
 ├── tools/yang_paths.py  Regenerates the path list with pyang
 ├── tests/               Unit tests and fixtures/
 ├── docs/
 │   ├── INTERFACES.md    Contract between modules
-│   └── JENKINS.md       Jenkins setup guide
+│   ├── JENKINS.md       Jenkins setup guide
+│   └── SPRINT-LOG.md    Sprint planning, stand-ups and retrospective
 ├── Jenkinsfile
 ├── requirements.txt / requirements-dev.txt
 └── .env.example
@@ -234,7 +253,7 @@ After the stages, Jenkins archives `reports/` and posts the build result to Webe
 ## Scope and limitations
 
 - Cisco IOS XE only, using `Cisco-IOS-XE-native` 17.x paths.
-- Written for the DevNet Always-On lab sandbox. We have not yet audited a live device: the unit tests use hand-built fixtures (see Testing).
+- Tested on the DevNet Catalyst 8000v Always-On lab router (IOS XE 17.15), not on a production network. The audit is read-only and never fixes anything itself.
 - CLI only. There is no web dashboard.
 - One device per run.
 - We cannot check the RSA key size through YANG, so no rule covers it.
