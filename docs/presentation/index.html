@@ -1,0 +1,1079 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Automated Network Configuration Auditor · NEVER GROW OLD</title>
+<link rel="preload" as="image" href="img/photo-switch.jpg">
+<link rel="preload" as="image" href="img/photo-cables.jpg">
+<link rel="preload" as="image" href="img/photo-noc.jpg">
+<style>
+  @font-face { font-family: "Bricolage Grotesque"; src: url("fonts/BricolageGrotesque-normal.woff2") format("woff2"); font-weight: 200 800; font-display: block; }
+  @font-face { font-family: "DM Sans"; src: url("fonts/DMSans-normal.woff2") format("woff2"); font-weight: 100 1000; font-style: normal; font-display: block; }
+  @font-face { font-family: "DM Sans"; src: url("fonts/DMSans-italic.woff2") format("woff2"); font-weight: 100 1000; font-style: italic; font-display: block; }
+  @font-face { font-family: "Roboto Mono"; src: url("fonts/RobotoMono-normal.woff2") format("woff2"); font-weight: 100 700; font-display: block; }
+
+  :root {
+    --paper: #fffcf8; --navy: #17203a; --slate: #3d4864; --mute: #6b6f80;
+    --orange: #f0862b; --orange-t: #d2640e; --orange-2: #f5a15a; --ink: #a8530f; --red: #c8442f; --green: #2e7d4f;
+    --peach: #fbebd6; --pink: #f9e5df; --mint: #e3f1e8; --rule: #efe3d2;
+    --display: "Bricolage Grotesque", "Segoe UI", sans-serif;
+    --body: "DM Sans", "Segoe UI", sans-serif;
+    --mono: "Roboto Mono", Consolas, monospace;
+    --glass: rgba(255,255,255,.74);
+    --lift: 0 1px 0 rgba(255,255,255,.95) inset, 0 28px 50px -30px rgba(168,83,15,.42), 0 6px 18px -10px rgba(23,32,58,.18);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; overflow: hidden; background: var(--orange); }
+  body { font-family: var(--body); color: var(--navy); -webkit-font-smoothing: antialiased; }
+  ::selection { background: var(--orange); color: #fff; }
+  a { color: inherit; text-decoration: underline; text-decoration-color: var(--orange); text-decoration-thickness: 2px; text-underline-offset: 5px; }
+  a:hover { color: var(--ink); }
+  svg.i { width: 1em; height: 1em; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+
+  #stage { position: absolute; left: 50%; top: 50%; width: 1920px; height: 1080px; transform-origin: 0 0; background: var(--paper); overflow: hidden; }
+
+  .slide { position: absolute; inset: 0; opacity: 0; visibility: hidden; transition: opacity .35s cubic-bezier(.16,1,.3,1); overflow: hidden; }
+  .slide.on { opacity: 1; visibility: visible; }
+  .glow { position: absolute; inset: 0; pointer-events: none; }
+  .glow.tr { background: radial-gradient(48% 62% at 100% 0%, rgba(240,134,43,.42), rgba(245,161,90,.14) 55%, transparent 75%), radial-gradient(30% 40% at 0% 100%, rgba(251,235,214,.9), transparent 70%); }
+  .glow.tl { background: radial-gradient(46% 60% at 0% 0%, rgba(240,134,43,.36), rgba(245,161,90,.12) 55%, transparent 75%), radial-gradient(34% 44% at 100% 100%, rgba(251,235,214,.95), transparent 70%); }
+  .glow.full { background: radial-gradient(70% 90% at 88% 10%, rgba(240,134,43,.95), rgba(245,161,90,.6) 40%, rgba(251,235,214,.5) 68%, transparent 85%); }
+
+  .top { position: absolute; top: 44px; left: 96px; right: 96px; display: flex; justify-content: space-between; align-items: center; z-index: 5; }
+  .who { display: flex; align-items: center; gap: 14px; font-size: 22px; color: var(--slate); background: rgba(255,252,248,.88); backdrop-filter: blur(10px); padding: 6px 18px 6px 6px; border-radius: 999px; box-shadow: 0 8px 20px -14px rgba(23,32,58,.4); }
+  .who b { color: var(--navy); font-weight: 700; }
+  .avs { display: flex; }
+  .av { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font: 700 17px/1 var(--display); color: #fff; border: 3px solid var(--paper); margin-left: -10px; }
+  .av:first-child { margin-left: 0; }
+  .av.ja { background: var(--navy); } .av.ft { background: var(--green); } .av.jn { background: var(--orange); } .av.ed { background: #5b4bb0; }
+  .tag { display: flex; align-items: center; gap: 22px; font: 500 21px/1 var(--mono); color: var(--slate); background: rgba(255,252,248,.88); backdrop-filter: blur(10px); padding: 10px 18px; border-radius: 999px; box-shadow: 0 8px 20px -14px rgba(23,32,58,.4); }
+  .tag .sec { color: var(--ink); }
+  .tag .num { color: var(--mute); font-variant-numeric: tabular-nums; }
+  .foot { position: absolute; left: 96px; right: 96px; bottom: 34px; display: flex; justify-content: space-between; font-size: 17px; color: var(--mute); z-index: 5; }
+
+  .wrap { position: absolute; inset: 128px 96px 82px; display: flex; flex-direction: column; gap: 30px; z-index: 2; }
+  h1, h2, .disp { font-family: var(--display); letter-spacing: -.028em; color: var(--navy); }
+  h1 { font-size: 104px; line-height: .98; font-weight: 700; }
+  h2 { font-size: 66px; line-height: 1.02; font-weight: 700; max-width: 1500px; text-wrap: balance; }
+  .o { color: var(--orange-t); } .ri { color: var(--red); } .gi { color: var(--green); }
+  p { font-size: 30px; line-height: 1.42; color: var(--slate); }
+  .lead { font-size: 34px; line-height: 1.38; color: var(--slate); max-width: 1180px; }
+  b { color: var(--navy); font-weight: 700; }
+  .mono { font-family: var(--mono); font-size: .84em; }
+
+  .card { background: var(--glass); backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2); border: 1px solid rgba(255,255,255,.9); border-radius: 26px; box-shadow: var(--lift); padding: 30px 32px; }
+  .card h3 { font: 700 32px/1.12 var(--display); letter-spacing: -.015em; color: var(--navy); margin-bottom: 10px; }
+  .card p { font-size: 26px; line-height: 1.4; }
+  .card.peach { background: linear-gradient(160deg, #fff6ec, #fde3c6); }
+  .card.pink { background: linear-gradient(160deg, #fff4f1, #f8dcd3); }
+  .card.mint { background: linear-gradient(160deg, #f6fbf8, #d9eee1); }
+  .card.hot { background: linear-gradient(150deg, #d2640e, #a8530f); border-color: rgba(255,255,255,.4); }
+  .card.hot h3, .card.hot p, .card.hot b, .card.hot a { color: #fff; }
+  .ico { width: 62px; height: 62px; border-radius: 18px; display: grid; place-items: center; font-size: 32px; color: #fff; background: var(--orange); box-shadow: 0 12px 20px -12px rgba(168,83,15,.7); margin-bottom: 18px; }
+  .ico.navy { background: var(--navy); color: var(--orange-2); } .ico.red { background: var(--red); } .ico.green { background: var(--green); }
+  .pill { display: inline-flex; align-items: center; gap: 10px; font: 600 21px/1 var(--body); padding: 10px 16px; border-radius: 999px; background: #fff; border: 1px solid var(--rule); color: var(--navy); white-space: nowrap; }
+  .pill.p { background: var(--pink); border-color: #f1c9bd; color: #8e2f1f; }
+  .pill.s { background: var(--peach); border-color: #f3cfa6; color: var(--ink); }
+  .pill.ok { background: var(--mint); border-color: #bfdfcb; color: #1f5c39; }
+  .pill.live { background: #fff; border-color: #f3c1b7; color: var(--red); }
+  .pill.live::before { content: ""; width: 12px; height: 12px; border-radius: 50%; background: var(--red); animation: beat 1.6s ease-in-out infinite; }
+  @keyframes beat { 0%,100% { box-shadow: 0 0 0 0 rgba(200,68,47,.45); } 60% { box-shadow: 0 0 0 10px rgba(200,68,47,0); } }
+  .row { display: flex; gap: 26px; } .grow { flex: 1; min-width: 0; }
+  .grid { display: grid; gap: 26px; }
+
+  .stat { font: 800 112px/0.95 var(--display); letter-spacing: -.04em; color: var(--orange-t); }
+  .stat-s { font: 800 72px/1 var(--display); letter-spacing: -.03em; color: var(--orange-t); }
+
+  .win { border-radius: 18px; overflow: hidden; background: #0d1117; box-shadow: 0 34px 60px -34px rgba(23,32,58,.6), 0 8px 20px -12px rgba(23,32,58,.3); border: 1px solid rgba(23,32,58,.14); display: flex; flex-direction: column; min-height: 0; }
+  .win.light { background: #fff; }
+  .wbar { display: flex; align-items: center; gap: 9px; padding: 12px 16px; background: #f4ede4; border-bottom: 1px solid #e6dccd; font-size: 18px; color: var(--slate); }
+  .wbar i { width: 13px; height: 13px; border-radius: 50%; flex: none; }
+  .wbar i:nth-child(1) { background: #f0866b; } .wbar i:nth-child(2) { background: #f5c36b; } .wbar i:nth-child(3) { background: #8fcf9a; }
+  .wbar span { margin-left: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wbar a { margin-left: auto; white-space: nowrap; color: var(--ink); text-decoration-thickness: 1.5px; }
+  .win img { display: block; width: 100%; height: auto; }
+  .cap { font-size: 19px; color: var(--mute); margin-top: 10px; }
+
+  .code { border-radius: 22px; overflow: hidden; background: var(--navy); box-shadow: 0 34px 60px -34px rgba(23,32,58,.75), 0 1px 0 rgba(255,255,255,.08) inset; flex: none; }
+  .code .ch { display: flex; justify-content: space-between; align-items: center; padding: 14px 24px; background: #1f2a4a; font: 500 19px/1 var(--mono); color: #b9c3da; }
+  .code .ch a { color: #fff; text-decoration-color: var(--orange); text-decoration-thickness: 1.5px; }
+  .code .ch em { font-style: normal; color: #8f9ab8; }
+  .code pre { margin: 0; padding: 18px 0; font: 400 23px/1.5 var(--mono); color: #e4e8f3; }
+  .code .l { display: block; padding: 0 26px; white-space: pre; }
+  .code .l.hl { background: rgba(240,134,43,.2); }
+  .code .l.el { color: #8f9ab8; font-style: italic; }
+  .tk-c { color: #8f9ab8; font-style: italic; } .tk-s { color: #a8d8a0; } .tk-k { color: var(--orange-2); font-weight: 600; } .tk-n { color: #f2c46d; } .tk-f { color: #fff; font-weight: 600; }
+
+  .note { display: grid; grid-template-columns: 54px 1fr; gap: 16px; align-items: start; }
+  .note .ico { width: 54px; height: 54px; font-size: 27px; border-radius: 15px; margin: 2px 0 0; }
+  .note h3 { font: 700 28px/1.15 var(--display); color: var(--navy); margin-bottom: 6px; letter-spacing: -.01em; }
+  .note p { font-size: 24px; line-height: 1.4; }
+
+  .flow { display: grid; grid-template-columns: 1fr 70px 1fr 70px 1fr 70px 1fr; align-items: stretch; }
+  .flow .card { padding: 26px 26px; display: flex; flex-direction: column; }
+  .flow .card h3 { font-size: 30px; }
+  .flow .card p { font-size: 22px; }
+  .flow .hd { display: flex; align-items: center; gap: 14px; margin-bottom: 12px; }
+  .flow .hd .ico { margin: 0; width: 52px; height: 52px; font-size: 26px; border-radius: 15px; flex: none; }
+  .flow .hd h3 { margin: 0; }
+  .flow .ar { display: grid; place-items: center; color: var(--orange); font-size: 44px; }
+  .flow .ar small { display: block; font: 500 15px/1.2 var(--mono); color: var(--ink); text-align: center; margin-top: 4px; }
+
+  .chain { display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; }
+  .chain .pill { font-size: 22px; padding: 12px 16px; }
+  .chain .to { color: var(--orange); font-size: 26px; display: grid; }
+
+  .photo { position: absolute; top: 0; bottom: 0; right: 0; width: 46%; background-size: cover; background-position: center; z-index: 1; }
+  .photo::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, var(--paper) 0%, rgba(255,252,248,.55) 22%, rgba(255,252,248,0) 50%); }
+  .credit { position: absolute; right: 96px; bottom: 34px; font-size: 14px; color: #fff; z-index: 6; text-shadow: 0 1px 3px rgba(0,0,0,.7); }
+
+  table.cmp { width: 100%; border-collapse: separate; border-spacing: 0 14px; }
+  table.cmp td { vertical-align: middle; }
+
+  /* Recording layout. All measurements are in 1920 x 1080 stage pixels. */
+  .foot, .credit, .wbar, .av, .flow .ar small { font-size:19px }
+  .credit:not([style]) { background:rgba(23,32,58,.85); padding:6px 14px; border-radius:12px }
+  .wrap { gap:28px }
+  .wrap > h2 { max-width:100%; flex:none }
+  .wbar { flex:none; min-height:50px }
+  .cap { font-size:21px; line-height:1.32; color:var(--slate) }
+  .chain .pill { font-size:21px }
+  .code .ch { line-height:1.15 }
+  .code .l { white-space:pre-wrap; overflow-wrap:anywhere }
+  .code pre { tab-size:4 }
+  .note p { text-wrap:pretty }
+  .card.hot .stat-s { color:white }
+  .grid, .row { min-width:0 }
+  .crop { position:relative; display:block; overflow:hidden; flex:none; width:100%; height:var(--h); background:var(--bg,#0d1117) }
+  .crop img { position:absolute; max-width:none; width:var(--w); height:auto; left:var(--x); top:var(--y) }
+  .capture { margin-left:auto; font:600 19px var(--body); color:var(--ink); background:none; border:0; cursor:zoom-in; text-decoration:underline; text-underline-offset:4px }
+  .wbar a + .capture { margin-left:12px }
+  #proof { position:absolute; inset:0; z-index:10; background:rgba(23,32,58,.94); display:grid; place-items:center; cursor:zoom-out }
+  #proof[hidden] { display:none }
+  #proof img { width:1780px; height:942px; object-fit:contain }
+  #proof button { position:absolute; right:40px; top:22px; cursor:pointer }
+  .problem .wrap { gap:21px }
+  .problem .card.pink { padding:24px }
+  .problem .card.pink h3 { font-size:30px }
+  .problem .card.pink p { font-size:24px }
+  .solution h2 { font-size:74px }
+  .solution h2 .o, .demo h2 .o, .summary h2 .o { display:block }
+  .solution .flow { grid-template-columns:repeat(3,minmax(0,1fr) 96px) minmax(0,1fr); flex:1; margin:0 }
+  .flow .ar > div { display:flex; align-items:center; flex-direction:column }
+  .solution .flow .card { padding:32px 26px; justify-content:center; gap:14px }
+  .solution .flow .hd { flex-direction:column; align-items:flex-start; gap:26px; margin:0 }
+  .solution .flow .hd .ico { width:74px; height:74px; font-size:37px; border-radius:21px }
+  .solution .flow h3 { font-size:33px; line-height:1.07 }
+  .solution .flow p { font-size:25px }
+  .solution .grid .card { padding:29px 30px }
+  .team .grid .card { padding:40px 30px; gap:23px }
+  .team .grid .av { width:114px; height:114px; font-size:42px; border:0 }
+  .team .grid .disp { font:700 45px/1.06 var(--display); min-height:98px }
+  .team .grid p { font-size:26px; line-height:1.3 }
+  .team .grid p:first-of-type { min-height:100px; padding-top:19px; border-top:2px solid var(--rule) }
+  .team .grid a { align-self:flex-start; margin-top:auto; color:var(--slate); font-size:22px }
+  .sprint .wrap { gap:24px }
+  .sprint .chain { gap:8px }
+  .sprint .chain .pill { padding:12px 14px }
+  .sprint .crop { --w:951px; --h:493px; --x:-13px; --y:-51px }
+  .sprint .wrap > .row > div:last-child { width:940px; flex:none }
+  .sprint .grow .card { padding:22px 24px }
+  .sprint .grow .note p { font-size:23px }
+  .sprint .grow .chain { flex-wrap:wrap; gap:5px }
+  .sprint .grow .chain .pill { font-size:19px; padding:11px 9px }
+  .sprint .grow .chain .to { font-size:20px }
+  .sprint .wrap > .grid p { line-height:1.25 }
+  .review .wrap { gap:22px }
+  .review .card { padding:18px 24px }
+  .review .stat-s { font-size:60px }
+  .review .card p { font-size:23px; line-height:1.24; margin-top:9px }
+  .review .crop { --w:1717px; --h:451px; --x:-94px; --y:-145px }
+  .review .tour { display:grid; gap:0 }
+  .review .tour a { padding:15px 0; font-size:27px; line-height:1.25; border-bottom:1px solid var(--rule); text-decoration:none }
+  .review .tour a:last-child { border:none }
+  .review .tour a:hover { text-decoration:underline }
+  .obstacle .grow .card, .rules .grow .card { flex:1; display:flex; align-items:center }
+  .obstacle .grow .card { padding:24px 28px }
+  .obstacle .note h3, .rules .note h3 { font-size:33px; margin-bottom:12px }
+  .obstacle .note p, .rules .note p:not(.mono) { font-size:27px; line-height:1.34 }
+  .obstacle .crop { --w:1248px; --h:681px; --x:-33px; --y:-156px }
+  .netconf pre { font-size:25px; line-height:1.42 }
+  .netconf .wrap, .delivery .wrap, .layers .wrap { justify-content:space-between }
+  .netconf .wrap > .grid, .delivery .wrap > .grid { padding:24px 0 14px; border-top:2px solid var(--rule) }
+  .netconf .note p, .delivery .note p { font-size:26px }
+  .revision pre { line-height:1.37; padding:13px 0 }
+  .revision .wrap > .row { flex:1 }
+  .revision .card { display:flex; flex-direction:column; justify-content:center }
+  .revision .crop { --w:900px; --h:122px; --x:0px; --y:0px; --bg:#292929 }
+  .rules .code pre { padding:12px 0; line-height:1.36 }
+  .rules .wrap > .code pre { line-height:1.37 }
+  .rules .wrap { justify-content:space-between }
+  .layers pre { font-size:29px; line-height:1.50; padding:24px 0 }
+  .layers .stat-s { font-size:88px }
+  .layers .grid { flex:1 }
+  .layers .card { display:flex; flex-direction:column; justify-content:center }
+  .layers .card p { font-size:26px; margin-top:14px }
+  .delivery pre { font-size:27px; line-height:1.42; padding:22px 0 }
+  .delivery .note h3 { font-size:31px; margin-bottom:10px }
+  .fingerprint .code pre { font-size:20px; line-height:1.48; padding:20px 0 }
+  .fingerprint .code .l { padding:0 20px }
+  .fingerprint .grow > .grid { padding-top:22px; border-top:2px solid var(--rule); margin-top:auto }
+  .fingerprint .note h3 { font-size:28px }
+  .fingerprint .note p { font-size:24px }
+  .fingerprint .crop { --w:1185px; --h:224px; --x:-92px; --y:0px }
+  .fingerprint .crop + .crop { --w:1880px; --h:326px; --x:-168px; --y:-346px; border-top:2px solid #555 }
+  .fingerprint .cap { font-size:24px; margin-top:20px }
+  .fingerprint .cap .run { display:block; margin-top:12px; font-size:21px; color:var(--mute) }
+  .reports .crop { --w:1068px; --h:352px; --x:-2px; --y:0px }
+  .reports .wrap { justify-content:space-between }
+  .reports .wrap > .grid { padding:24px 0; border-top:2px solid var(--rule) }
+  .demo .wrap { justify-content:center; gap:38px }
+  .demo h2 { font-size:98px; line-height:1.02 }
+  .demo .grid { grid-template-columns:repeat(4,minmax(0,1fr)); margin-top:15px }
+  .demo .card { display:flex; flex-direction:column; gap:18px; padding:30px 24px; min-height:389px }
+  .demo .card h3 { font-size:42px; margin:0 }
+  .demo .card .row { justify-content:space-between }
+  .demo .card p { line-height:1.34 }
+  .demo .grid .card:nth-child(2) .mono { word-break:normal; overflow-wrap:normal }
+  .demo .mono { font:500 19px/1.32 var(--mono); padding:9px 8px; border-radius:14px; align-self:flex-start; white-space:normal; overflow-wrap:anywhere }
+  .demo .grid .card:nth-child(3) .mono { font-family:var(--body); font-size:21px }
+  .pipeline .wrap > .row:first-child { position:absolute; right:0; top:12px }
+  .pipeline .chain { justify-content:space-between; gap:8px }
+  .pipeline .crop { --w:1552px; --h:614px; --x:-429px; --y:-156px; --bg:white }
+  .pipeline .grow .crop { --w:1230px; --h:293px; --x:-3px; --y:-269px; --bg:#141414 }
+  .pipeline .grow .note { padding-top:15px }
+  .pipeline .note p { font-size:25px }
+  .summary .cmp { table-layout:fixed; border-spacing:0 16px }
+  .summary .cmp .card { min-height:128px; display:flex; align-items:center; line-height:1.25 }
+  .summary .cmp .pill { flex:none }
+  .summary .grid .card { display:flex; flex-direction:column; justify-content:space-between; min-height:183px }
+  .closing .wrap { top:206px; right:42%; gap:42px }
+  .closing h1 { font-size:132px }
+  .closing .lead { line-height:1.50 }
+  .closing .lead b { display:block; margin-bottom:10px }
+  .closing .wrap > div { padding-top:28px; border-top:2px solid rgba(168,83,15,.22) }
+  .closing .wrap .pill { font-size:24px; padding:14px 19px }
+  @media (prefers-reduced-motion:reduce) { .slide { transition:none } .pill.live::before { animation:none } }
+
+  /* ==== Custom finish (17 Dec) ====
+     Flat light-grey paper, one light grotesk, hairline cards, orange as a signal
+     (numbers, one solid block per slide, the cover and closing washes). No glass,
+     no glows, no pastel card tints, no pill chrome. Content and evidence unchanged. */
+  :root {
+    --paper:#f3f2ef; --navy:#15171c; --slate:#4a4d55; --mute:#686b74;
+    --orange:#ee6a2b; --orange-t:#c9500f; --orange-2:#f59a66; --ink:#a8420b; --red:#c13b27; --green:#28734a;
+    --rule:#dcd9d3; --line:#e2dfd9;
+    --display:"DM Sans","Segoe UI",sans-serif;
+    --glass:#fff; --lift:none;
+  }
+  html, body { background:#e8652a; }
+  ::selection { background:var(--navy); color:#fff; }
+  a { text-decoration-thickness:1.5px; text-underline-offset:6px; }
+  .slide { transition-duration:.25s; }
+  .glow { display:none; }
+
+  h1, h2, .disp { letter-spacing:-.03em; }
+  /* the tag needs its own ground where it sits on a photo or the closing wash */
+  #stage:is([data-slide=opening],[data-slide=problem],[data-slide=closing]) .tag { background:rgba(243,242,239,.94); padding:10px 16px; border-radius:6px; }
+  .solution .flow .hd { flex-direction:row; align-items:center; gap:16px; }
+  .solution .flow .hd .ico { width:56px; height:56px; font-size:28px; border-radius:10px; }
+  .solution .flow .card { justify-content:center; gap:18px; }
+  .pill.live::before { animation:none; }
+  .demo .card .ico { display:none; }
+
+  /* icons: no tiles. Notes are heading + text; the slide 3 diagram keeps plain line icons in one ink. */
+  .note { grid-template-columns:1fr; }
+  .note .ico { display:none; }
+  .flow .hd .ico, .solution .flow .hd .ico { background:none; width:auto; height:auto; border-radius:0; font-size:38px; color:var(--navy); }
+  .flow .card.hot .hd .ico { color:#fff; background:none; }
+  .flow svg.i { stroke-width:1.6; }
+
+  /* team: photo-led cards; the same photos become the speaker avatars */
+  .team .grid .card { padding:0 0 30px; overflow:hidden; gap:14px; }
+  .team .grid .card > :not(.face) { margin-left:30px; margin-right:30px; }
+  .team .face { display:block; width:100%; height:380px; object-fit:cover; object-position:50% 35%; margin-bottom:14px; }
+  .team .grid .disp { min-height:0; font-size:42px; }
+  .team .grid p:first-of-type { min-height:0; padding-top:16px; }
+  .team .grid p { font-size:24px; }
+  .av.ja, .av.ft, .av.jn, .av.ed { color:transparent; background-size:cover; background-position:50% 35%; }
+  .av.ja { background-image:url(img/team-ja.jpg); } .av.ft { background-image:url(img/team-ft.jpg); }
+  .av.jn { background-image:url(img/team-jn.jpg); } .av.ed { background-image:url(img/team-ed.jpg); }
+
+  /* slide 2: fill the column instead of parking the cards at the bottom */
+  .problem .wrap { justify-content:space-between; gap:0; }
+  .problem h2 { font-size:74px; }
+  .problem .stat { font-size:168px; }
+  .problem .wrap > .row p { font-size:30px !important; max-width:560px !important; }
+  /* fill the dead space: larger type where a slide had room to spare */
+  .solution .flow h3 { font-size:36px; }
+  .solution .flow p { font-size:29px; }
+  .solution .flow .hd .ico { font-size:46px; }
+  .solution .grid .card h3 { font-size:34px; }
+  .solution .grid .card p { font-size:27px; }
+  .layers pre { font-size:30px; }
+  .layers .stat-s { font-size:110px; }
+  .layers .card p { font-size:28px; }
+  .layers .wrap > p { font-size:28px !important; }
+  .delivery pre { font-size:27px; line-height:1.4; }
+  .delivery .note h3 { font-size:34px; }
+  .delivery .note p { font-size:28px; }
+  .demo .card { min-height:470px; }
+  .demo .card p { font-size:26px !important; }
+  .summary .cmp .card { min-height:150px; }
+  .problem .wrap > p.disp { font-size:46px !important; line-height:1.12 !important; font-weight:600 !important; }
+  .problem .wrap > .grid { margin-top:0 !important; }
+  .problem .card.pink { padding:28px; }
+  .problem .card.pink h3 { font-size:32px; }
+  .problem .card.pink p { font-size:25px; }
+  .demo .card .stat-s { font-size:88px !important; line-height:.9; }
+  .revision .crop { --w:608px; --h:171px; --x:0px; --y:0px; --bg:#1e1e1e; }
+  .fingerprint .code .l { padding-left:calc(20px + 6ch); text-indent:-6ch; }
+
+  /* on-screen clicker: outside the stage, fades away when the mouse rests */
+  #clicker { position:fixed; left:50%; bottom:18px; translate:-50% 0; z-index:20; display:flex; align-items:center; gap:4px; padding:6px; border-radius:12px; background:rgba(21,23,28,.9); color:#f3f2ef; font:500 16px/1 var(--body); box-shadow:0 12px 28px -14px rgba(0,0,0,.5); transition:opacity .3s, translate .3s; }
+  #clicker button { all:unset; box-sizing:border-box; height:40px; min-width:44px; padding:0 12px; border-radius:8px; display:grid; place-items:center; cursor:pointer; color:inherit; }
+  #clicker button:hover { background:rgba(255,255,255,.12); }
+  #clicker button:focus-visible { outline:2px solid var(--orange); outline-offset:2px; }
+  #clicker svg.i { width:20px; height:20px; }
+  #c-prev svg { rotate:180deg; }
+  #c-num { min-width:72px; text-align:center; font-variant-numeric:tabular-nums; color:#c9c6c0; }
+  #c-full { margin-left:4px; border-left:1px solid rgba(255,255,255,.14) !important; border-radius:0 8px 8px 0 !important; }
+  body.idle #clicker { opacity:0; translate:-50% 8px; pointer-events:none; }
+  body.idle { cursor:none; }
+  #blank { position:fixed; inset:0; z-index:30; background:#000; cursor:none; }
+  #blank[hidden] { display:none; }
+  /* cold-open intro (slide 0) */
+  #intro { position:absolute; inset:0; z-index:9; background:#000; transition:opacity .3s; }
+  #intro[hidden] { display:none; }
+  #intro.out { opacity:0; pointer-events:none; }
+  #intro video { display:block; width:100%; height:100%; }
+  /* covers the clip's own badge (x 62-420, y 964-1028) with the accurate wording */
+  #intro .fix { position:absolute; left:62px; top:964px; height:64px; display:flex; align-items:center; gap:14px; padding:0 28px; border-radius:32px; background:#fdfaf5; font:600 24px/1 var(--body); color:#1b2033; white-space:nowrap; }
+  #intro .fix::before { content:""; width:14px; height:14px; border-radius:50%; background:#c8442f; }
+  #hint { position:fixed; left:50%; top:18px; translate:-50% 0; z-index:25; max-width:min(720px,90vw); padding:12px 18px; border-radius:10px; background:var(--navy); color:#f3f2ef; font:500 17px/1.35 var(--body); box-shadow:0 12px 28px -14px rgba(0,0,0,.5); }
+  #hint[hidden] { display:none; }
+  h1 { font-weight:400; line-height:1; }
+  h2 { font-weight:400; font-size:64px; line-height:1.06; }
+  h1 .o, h2 .o { color:inherit; }
+  b { font-weight:600; }
+  .solution h2 { font-size:68px; }
+  .demo h2 { font-size:96px; }
+  .closing h1 { font-size:156px; letter-spacing:-.05em; }
+
+  /* top bar: plain type, no chips */
+  .top { top:40px; }
+  .who, .tag { background:none; backdrop-filter:none; -webkit-backdrop-filter:none; box-shadow:none; padding:0; border-radius:0; }
+  .who { font-size:21px; gap:12px; }
+  .who b { font-weight:600; }
+  .av { width:36px; height:36px; font:600 14px/1 var(--body); letter-spacing:.02em; border:2px solid var(--paper); }
+  .tag { font:400 20px/1 var(--body); gap:22px; color:var(--mute); }
+  .tag .sec { color:var(--navy); }
+
+  /* cards: white, hairline, square-ish */
+  .card { background:#fff; backdrop-filter:none; -webkit-backdrop-filter:none; border:1px solid var(--line); border-radius:12px; box-shadow:none; }
+  .card.peach, .card.pink, .card.mint { background:#fff; }
+  .card.hot { background:linear-gradient(135deg,#bf4a0c 0%,#d9581a 100%); border-color:transparent; }
+  .card h3, .note h3, .flow .card h3 { font-family:var(--body); font-weight:600; letter-spacing:-.018em; }
+  .ico { box-shadow:none; border-radius:10px; background:#fde4d4; color:var(--ink); }
+  .ico.navy { background:#e6e6ea; color:var(--navy); }
+  .ico.red { background:#f8ddd7; color:var(--red); }
+  .ico.green { background:#dcefe3; color:var(--green); }
+  .card.hot .ico, .card.hot .ico.navy { background:rgba(255,255,255,.18); color:#fff; }
+  .problem > .card { background:linear-gradient(100deg,#fff 34%,#fde2d0 72%,#f6ad84 100%); }
+
+  /* labels instead of pills */
+  .pill { background:none; border:0; padding:0; border-radius:0; font:500 21px/1.2 var(--body); color:var(--slate); gap:10px; }
+  .pill::before { content:""; width:9px; height:9px; border-radius:50%; background:var(--mute); flex:none; }
+  .pill.p { background:none; color:#982e1c; } .pill.p::before { background:var(--red); }
+  .pill.s { background:none; color:var(--ink); } .pill.s::before { background:var(--orange); }
+  .pill.ok { background:none; color:#1f5c39; } .pill.ok::before { background:var(--green); }
+  .pill.live { background:none; color:var(--red); }
+  .pill.live::before { width:12px; height:12px; background:var(--red); }
+  .chain .pill { background:#fff; border:1px solid var(--line); border-radius:8px; padding:12px 16px; color:var(--navy); }
+  .chain .pill::before { display:none; }
+  .chain .pill.s { background:var(--orange-t); border-color:transparent; color:#fff; }
+  .chain .to, .flow .ar { color:var(--mute); }
+  .flow .ar small { color:var(--slate); }
+  .demo .mono.pill { background:var(--navy); color:#f3f2ef; padding:10px 12px; border-radius:8px; }
+  .demo .mono.pill::before { display:none; }
+  .card.hot .mono.pill { background:rgba(21,23,28,.85); }
+
+  /* numbers: light, large, orange */
+  .stat, .stat-s { font-family:var(--body); font-weight:400; letter-spacing:-.045em; }
+
+  /* evidence frames: quiet chrome, real depth */
+  .win { border-radius:10px; border:1px solid #d6d3cd; box-shadow:0 22px 44px -30px rgba(21,23,28,.45); }
+  .wbar { background:#ebe9e5; border-bottom:1px solid #dcd9d3; }
+  .wbar i:nth-child(n) { background:#cdc9c2; }
+  .capture { display:none; }
+  .code { border-radius:12px; box-shadow:0 22px 44px -30px rgba(21,23,28,.6); }
+  .code .ch { background:#23262e; }
+
+  /* rules between groups: hairlines */
+  .netconf .wrap > .grid, .delivery .wrap > .grid, .reports .wrap > .grid, .fingerprint .grow > .grid { border-top:1px solid var(--rule); }
+  .team .grid p:first-of-type { border-top:1px solid var(--rule); }
+  .closing .wrap > div { border-top:1px solid var(--rule); }
+  .team .grid .av { width:92px; height:92px; font-size:32px; }
+  .team .grid .disp { font:500 44px/1.06 var(--body); letter-spacing:-.035em; }
+
+  /* photos: orange-to-steel duotone, faded into the paper */
+  .photo::before { content:""; position:absolute; inset:0; background:linear-gradient(165deg,#ee6a2b 0%,#e77a43 45%,#7f91a2 100%); mix-blend-mode:color; }
+  .photo::after { background:linear-gradient(90deg, var(--paper) 0%, rgba(243,242,239,.6) 20%, rgba(243,242,239,0) 48%); }
+
+  /* closing: the cover wash */
+  .closing { background:linear-gradient(104deg, var(--paper) 34%, #f7c9ab 56%, #ee6a2b 76%, #93a5b4 100%); }
+  .closing .wrap > div { border-top-color:rgba(21,23,28,.14); }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 8 3 8H3s3-1 3-8"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></symbol>
+  <symbol id="i-router" viewBox="0 0 24 24"><rect x="2" y="14" width="20" height="7" rx="2"/><path d="M6 17.5h.01M10 17.5h.01"/><path d="M12 14V9"/><path d="M8.5 6.5a5 5 0 0 1 7 0"/><path d="M6 4a8.5 8.5 0 0 1 12 0"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="m8 12 3 3 5-6"/></symbol>
+  <symbol id="i-term" viewBox="0 0 24 24"><path d="m4 17 6-6-6-6"/><path d="M12 19h8"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5"/><path d="m2 12 10 5 10-5"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14"/><path d="m13 5 7 7-7 7"/></symbol>
+  <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
+  <symbol id="i-log" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M8 7h8M8 11h6"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+  <symbol id="i-file" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/></symbol>
+</svg>
+
+<div id="stage">
+
+<!-- 0 · Cold open: John Patrick's 5 s clip. Plays on the first Next, then fades into slide 1. -->
+<div id="intro" hidden>
+  <video id="introVid" src="video/cold-open.mp4" muted playsinline preload="auto" aria-label="Cold open: the Webex drift alert on a phone, then DRIFT DETECTED in the terminal"></video>
+  <span class="fix">Real alert and values · 15 Dec 2026</span>
+</div>
+
+<!-- 1 · Title -->
+<section class="slide opening" data-who="ja" data-name="Jerome" data-part="Scrum Leader" data-sec="IT26210 · Topic 3">
+  <div class="photo" style="background-image:url(img/photo-switch.jpg); width:44%"></div>
+  <div class="glow tl"></div>
+  <div class="wrap" style="justify-content:center; gap:34px; right:40%">
+    <h1>Automated Network<br>Configuration <span class="o">Auditor</span></h1>
+    <p class="lead" style="font-size:36px"><b>NETCONF</b> reads it. <b>YANG</b> judges it. <b>Webex</b> tells L1. <b>Jenkins</b> proves it.</p>
+    <div class="row" style="gap:14px; margin-top:10px; flex-wrap:wrap">
+      <span class="pill">Team NEVER GROW OLD</span><span class="pill">IT26210 DevNet Associate</span><a class="pill s" href="https://github.com/zaiddan27/devasc-config-auditor/releases/tag/v1.0.0" target="_blank" rel="noopener" style="text-decoration:none">Release v1.0.0</a>
+    </div>
+    <p style="font-size:24px; color:var(--mute); margin-top:24px">Jerome N. Ancheta · Francis Iñigo B. Torres · John Patrick SD. Naborte · Elijah M. Dela Vega</p>
+  </div>
+  <div class="credit">Photo: ProjectManhattan, CC BY-SA 3.0, Wikimedia Commons</div>
+</section>
+
+<!-- 2 · Problem -->
+<section class="slide problem" data-who="ja" data-name="Jerome" data-part="The problem" data-sec="The Problem">
+  <div class="photo" style="background-image:url(img/photo-cables.jpg); width:42%"></div>
+  <div class="wrap" style="right:38%">
+    <h2>Networks break most often when <span class="o">someone changes them.</span></h2>
+    <div class="row" style="align-items:flex-end; gap:34px; margin-top:6px">
+      <div class="stat">100+</div>
+      <p style="font-size:27px; max-width:620px; padding-bottom:8px">high-impact failures studied on Google's own network. Many began <b>while a configuration change was in progress.</b> <a href="https://doi.org/10.1145/2934872.2934891" target="_blank" rel="noopener" style="font-size:20px; color:var(--mute)">Govindan et al., SIGCOMM 2016</a></p>
+    </div>
+    <p class="disp" style="font-size:44px; line-height:1.15; color:var(--navy); font-weight:700; letter-spacing:-.02em">The hard part isn't fixing a bad setting. <span class="o">It's noticing it.</span></p>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr); margin-top:auto">
+      <div class="card pink"><span class="pill p" style="margin-bottom:16px">P1</span><h3>Drift goes unnoticed</h3><p>A changed setting sits on the router until it causes trouble.</p></div>
+      <div class="card pink"><span class="pill p" style="margin-bottom:16px">P2</span><h3>L1 can't act</h3><p>An alert without the fix leaves Level 1 nothing to do but escalate.</p></div>
+      <div class="card pink"><span class="pill p" style="margin-bottom:16px">P3</span><h3>Automation adds risk</h3><p>A checker that can write to the router is itself one more risk.</p></div>
+    </div>
+  </div>
+  <div class="card" style="position:absolute; right:96px; top:330px; width:520px; z-index:4">
+    <div class="stat-s">17 of 26</div>
+    <p style="font-size:24px; margin-top:10px">checks failed on a real DevNet lab router in our <b>first live audit</b> (15 Dec 2026, golden baseline).</p>
+  </div>
+  <div class="credit">Photo: Kim Scarborough, CC BY-SA 2.0, Wikimedia Commons</div>
+</section>
+
+<!-- 3 · Solution -->
+<section class="slide solution" data-who="ja" data-name="Jerome" data-part="The solution" data-sec="The Solution">
+  <div class="glow tr"></div>
+  <div class="wrap">
+    <h2>A read-only auditor that tells L1 <span class="o">what is wrong and how to fix it.</span></h2>
+    <div class="flow">
+      <div class="card"><div class="hd"><div class="ico navy"><svg class="i"><use href="#i-router"/></svg></div><h3>IOS XE router</h3></div><p>DevNet Catalyst 8000v · IOS XE 17.15</p></div>
+      <div class="ar"><div><svg class="i"><use href="#i-arrow"/></svg><small>NETCONF<br>:830</small></div></div>
+      <div class="card hot"><div class="hd"><div class="ico navy"><svg class="i"><use href="#i-search"/></svg></div><h3>Auditor</h3></div><p>Python · main.py · read-only, never edits</p></div>
+      <div class="ar"><div><svg class="i"><use href="#i-arrow"/></svg><small>compare</small></div></div>
+      <div class="card"><div class="hd"><div class="ico navy"><svg class="i"><use href="#i-layers"/></svg></div><h3>YANG baseline + 18 rules</h3></div><p>NIST SP 800-53 · CIS · DISA STIG</p></div>
+      <div class="ar"><div><svg class="i"><use href="#i-arrow"/></svg><small>drift?<br>HTTPS</small></div></div>
+      <div class="card" style="background:linear-gradient(160deg,rgba(255,255,255,.93),rgba(255,255,255,.84)), url(img/photo-noc.jpg) center/cover"><div class="hd"><div class="ico navy"><svg class="i"><use href="#i-bell"/></svg></div><h3>Webex · L1 Support</h3></div><p>failed checks, the fix for each, next steps</p></div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr); margin-top:auto">
+      <div class="card peach"><div class="row" style="gap:10px; margin-bottom:14px; align-items:center"><span class="pill p">P1</span><span class="o" style="font-size:26px; display:grid"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill s">S1</span></div><h3>Audit the live config</h3><p>NETCONF pull, checked against a YANG baseline and 18 rules.</p></div>
+      <div class="card peach"><div class="row" style="gap:10px; margin-bottom:14px; align-items:center"><span class="pill p">P2</span><span class="o" style="font-size:26px; display:grid"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill s">S2</span></div><h3>Tell L1 the fix</h3><p>Webex alert with the fix command and next steps, sent once.</p></div>
+      <div class="card peach"><div class="row" style="gap:10px; margin-bottom:14px; align-items:center"><span class="pill p">P3</span><span class="o" style="font-size:26px; display:grid"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill s">S3</span></div><h3>Safe by design</h3><p>Read-only on the router; <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/Jenkinsfile" target="_blank" rel="noopener">Jenkins</a> tests every merge to main.</p></div>
+    </div>
+  </div>
+  <div class="credit" style="color:var(--mute); text-shadow:none">Photo in L1 card: Masdestructive, CC BY-SA 3.0, Wikimedia Commons</div>
+</section>
+
+<!-- 4 · Team -->
+<section class="slide team" data-who="all" data-name="All four" data-part="The proponents" data-sec="The Team">
+  <div class="glow tr"></div>
+  <div class="wrap">
+    <h2>Four people, four modules, <span class="o">one pipeline.</span></h2>
+    <div class="grid" style="grid-template-columns:repeat(4,1fr); flex:1; margin-top:10px">
+      <div class="card" style="display:flex; flex-direction:column"><img class="face" src="img/team-ja.jpg" alt="Jerome N. Ancheta"><span class="pill s" style="align-self:flex-start">Scrum Leader</span><div class="disp">Jerome N.<br>Ancheta</div><p><b>Lead Developer &amp; DevOps</b></p><p>NETCONF client · Jenkins pipeline · repo &amp; board</p><a class="mono" href="https://github.com/zaiddan27" target="_blank" rel="noopener">@zaiddan27</a></div>
+      <div class="card" style="display:flex; flex-direction:column"><img class="face" src="img/team-ft.jpg" alt="Francis Iñigo B. Torres"><span class="pill" style="align-self:flex-start">Developer</span><div class="disp">Francis Iñigo<br>B.&nbsp;Torres</div><p><b>Compliance Engine Developer</b></p><p>18 rules · YANG baseline · diff · YANG path check</p><a class="mono" href="https://github.com/frncs-trrs" target="_blank" rel="noopener">@frncs-trrs</a></div>
+      <div class="card" style="display:flex; flex-direction:column"><img class="face" src="img/team-jn.jpg" alt="John Patrick SD. Naborte"><span class="pill" style="align-self:flex-start">Developer</span><div class="disp">John Patrick<br>SD.&nbsp;Naborte</div><p><b>API Integration Specialist &amp; Documentation Lead</b></p><p>Webex notifier · README</p><a class="mono" href="https://github.com/pathricky" target="_blank" rel="noopener">@pathricky</a></div>
+      <div class="card" style="display:flex; flex-direction:column"><img class="face" src="img/team-ed.jpg" alt="Elijah M. Dela Vega"><span class="pill s" style="align-self:flex-start">Recorder</span><div class="disp">Elijah M.<br>Dela&nbsp;Vega</div><p><b>UI &amp; QA Engineer</b></p><p>CLI · tables · JSON/CSV/HTML export · sprint log</p><a class="mono" href="https://github.com/ZaiddanSui" target="_blank" rel="noopener">@ZaiddanSui</a></div>
+    </div>
+  </div>
+</section>
+
+<!-- 5 · How we worked -->
+<section class="slide sprint" data-who="ed" data-name="Elijah" data-part="Recorder" data-sec="How We Worked">
+  <div class="glow tl"></div>
+  <div class="wrap">
+    <h2>How we worked: <span class="o">one Scrum sprint</span></h2>
+    <div class="row" style="flex:1; min-height:0; gap:36px">
+      <div class="grow" style="display:flex; flex-direction:column; gap:22px">
+        <div class="card" style="display:grid; gap:20px">
+          <div class="note"><div class="ico navy"><svg class="i"><use href="#i-users"/></svg></div><div><h3>Scrum Leader (Jerome)</h3><p>planning, review pairs, merge order, merges</p></div></div>
+          <div class="note"><div class="ico"><svg class="i"><use href="#i-log"/></svg></div><div><h3>Recorder (Elijah)</h3><p>sprint log of every meeting, decision and blocker</p></div></div>
+          <div class="note"><div class="ico green"><svg class="i"><use href="#i-term"/></svg></div><div><h3>Developers (all four)</h3><p>each owns a module and its tests</p></div></div>
+        </div>
+        <div class="chain"><span class="pill">Issue + owner</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Branch</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Pull request</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Assigned review</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill s">Merge</span></div>
+        <p style="font-size:25px"><a href="https://github.com/zaiddan27/devasc-config-auditor/rules" target="_blank" rel="noopener"><b>main is protected</b></a>: 1 approval required, no bypass, not even for the Scrum Leader.</p>
+      </div>
+      <div class="board">
+        <div class="win"><div class="wbar"><i></i><i></i><i></i><span>Project board · Config Auditor</span><a href="https://github.com/users/zaiddan27/projects/2" target="_blank" rel="noopener">open</a></div><div class="crop"><img src="img/sharp/board-951.jpg" alt="GitHub project board, In Progress and Done columns"></div></div>
+        <div class="cap">Every card has one owner.</div>
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(4,1fr); gap:18px">
+      <div class="card" style="padding:18px 22px"><div class="disp o" style="font-size:24px; font-weight:700">Dec 11</div><p style="font-size:21px">Topic 3 assigned · plan &amp; research</p></div>
+      <div class="card" style="padding:18px 22px"><div class="disp o" style="font-size:24px; font-weight:700">Dec 14</div><p style="font-size:21px">Sprint planning on Google Meet · backlog <a href="https://github.com/zaiddan27/devasc-config-auditor/issues?q=is%3Aissue" target="_blank" rel="noopener">#4–#18</a> · first 6 PRs</p></div>
+      <div class="card" style="padding:18px 22px"><div class="disp o" style="font-size:24px; font-weight:700">Dec 15</div><p style="font-size:21px">Stand-up · reviews fixed · merged · first live audit · Jenkins</p></div>
+      <div class="card" style="padding:18px 22px"><div class="disp o" style="font-size:24px; font-weight:700">Dec 16–17</div><p style="font-size:21px">Paper · release v1.0.0 · this video</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 6 · Proof -->
+<section class="slide review" data-who="ed" data-name="Elijah" data-part="Recorder" data-sec="Collaboration Proof">
+  <div class="glow tr"></div>
+  <div class="wrap">
+    <h2>The proof is <span class="o">on GitHub</span></h2>
+    <div class="grid" style="grid-template-columns:repeat(4,1fr)">
+      <div class="card"><div class="stat-s">100%</div><p>of <a href="https://github.com/zaiddan27/devasc-config-auditor/pulls?q=is%3Apr+is%3Amerged" target="_blank" rel="noopener">pull requests</a> <b>approved by a teammate</b> before merging</p></div>
+      <div class="card"><div class="stat-s">4</div><p><a href="https://github.com/zaiddan27/devasc-config-auditor/graphs/contributors" target="_blank" rel="noopener">contributors</a>, each pushing <b>from their own account</b></p></div>
+      <div class="card"><div class="stat-s">2</div><p>real bugs <b>caught in review</b> (<a href="https://github.com/zaiddan27/devasc-config-auditor/pull/19" target="_blank" rel="noopener">#19</a> duplicate check, <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/3" target="_blank" rel="noopener">#3</a> overwrite)</p></div>
+      <div class="card"><div class="stat-s">201</div><p><a href="https://github.com/zaiddan27/devasc-config-auditor/tree/v1.0.0/tests" target="_blank" rel="noopener">unit tests</a>, run by Jenkins on <b>every merge</b></p></div>
+    </div>
+    <div class="row" style="flex:1; min-height:0; gap:36px; align-items:flex-start">
+      <div style="width:1334px; flex:none">
+        <div class="win"><div class="wbar"><i></i><i></i><i></i><span>Pull request #19 · review thread</span><a href="https://github.com/zaiddan27/devasc-config-auditor/pull/19" target="_blank" rel="noopener">open</a></div><div class="crop"><img src="img/sharp/review-19-1717.jpg" alt="Elijah's review comment on PR 19 and John Patrick's fix reply"></div></div>
+        <div class="cap">Elijah: the duplicate check ignored the device. John Patrick: fixed, with three new tests.</div>
+      </div>
+      <div class="grow" style="display:flex; flex-direction:column; gap:18px; padding-top:6px">
+        <span class="pill live" style="align-self:flex-start">Live tour</span>
+        <p class="tour"><a href="https://github.com/users/zaiddan27/projects/2" target="_blank" rel="noopener">Board</a><a href="https://github.com/zaiddan27/devasc-config-auditor/pulls?q=is%3Apr+is%3Amerged" target="_blank" rel="noopener">Pull requests</a><a href="https://github.com/zaiddan27/devasc-config-auditor/rules" target="_blank" rel="noopener">Branch rule</a><a href="https://github.com/zaiddan27/devasc-config-auditor/pull/19" target="_blank" rel="noopener">Review on #19</a><a href="https://github.com/zaiddan27/devasc-config-auditor/graphs/contributors" target="_blank" rel="noopener">Contributors</a><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/main/docs/SPRINT-LOG.md" target="_blank" rel="noopener">Sprint log</a></p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 7 · Obstacle -->
+<section class="slide obstacle" data-who="ed" data-name="Elijah" data-part="Recorder" data-sec="Obstacle">
+  <div class="glow tl"></div>
+  <div class="wrap">
+    <h2>The obstacle we hit as a team: <span class="o">time.</span></h2>
+    <div class="row" style="flex:1; min-height:0; gap:36px">
+      <div class="grow" style="display:flex; flex-direction:column; gap:20px">
+        <div class="card pink"><div class="note"><div class="ico red"><svg class="i"><use href="#i-clock"/></svg></div><div><h3>What happened</h3><p>We started a day behind: nothing was pushed on Dec 15 until that evening. One of us got sick in the middle of the sprint.</p></div></div></div>
+        <div class="card peach"><div class="note"><div class="ico"><svg class="i"><use href="#i-log"/></svg></div><div><h3>What we did</h3><p>A written step list for each day. Review pairs fixed at planning. A fixed merge order: <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/1" target="_blank" rel="noopener">#1</a> → <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/20" target="_blank" rel="noopener">#20</a> → <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/19" target="_blank" rel="noopener">#19</a> → <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/3" target="_blank" rel="noopener">#3</a> → <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/2" target="_blank" rel="noopener">#2</a> → <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/21" target="_blank" rel="noopener">#21</a>.</p></div></div></div>
+        <div class="card mint"><div class="note"><div class="ico green"><svg class="i"><use href="#i-check"/></svg></div><div><h3>Result</h3><p><b>All six feature PRs merged in two minutes</b> on Dec 15 (<span class="mono">20:56–20:57</span>), each one already reviewed.</p></div></div></div>
+      </div>
+      <div style="width:915px; flex:none">
+        <div class="win"><div class="wbar"><i></i><i></i><i></i><span>Commits on main · Dec 15, 2026</span><a href="https://github.com/zaiddan27/devasc-config-auditor/commits/v1.0.0" target="_blank" rel="noopener">open</a></div><div class="crop"><img src="img/sharp/commits-1248.jpg" alt="Six merge commits on main in the agreed order"></div></div>
+        <div class="cap">The six merges on main, in the agreed order.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 · Jerome: NETCONF -->
+<section class="slide netconf" data-who="ja" data-name="Jerome" data-part="NETCONF client" data-sec="NETCONF Client" data-solves="Solves P1 · P3">
+  <div class="glow tr"></div>
+  <div class="wrap">
+    <h2>Read the running-config, <span class="o">and only read it</span></h2>
+    <div class="code">
+      <div class="ch"><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/netconf_client.py" target="_blank" rel="noopener">netconf_client.py</a><em>lines <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/netconf_client.py#L77-L80" target="_blank" rel="noopener">77–80</a> · <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/netconf_client.py#L169-L181" target="_blank" rel="noopener">169–181</a> · excerpt</em></div>
+<pre data-hl="2,3,14">def native_filter(sections: Iterable[str] = AUDIT_SECTIONS) -&gt; str:
+    children = "".join(f"&lt;{name}/&gt;" for name in sections)
+    return f'&lt;native xmlns="{NATIVE_NS}"&gt;{children}&lt;/native&gt;'
+
+with connect(
+    host=settings.host,
+    port=settings.port,
+    username=settings.username,
+    password=settings.password,
+    # … host key, timeout
+    device_params={"name": "iosxe"},
+) as m:
+    capabilities = tuple(str(c) for c in m.server_capabilities)
+    reply = m.get_config(source="running", filter=("subtree", native_filter(sections)))</pre>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="note"><div class="ico navy"><svg class="i"><use href="#i-router"/></svg></div><div><h3>NETCONF over SSH, port 830</h3><p>ncclient, the same library as the DEVASC labs</p></div></div>
+      <div class="note"><div class="ico"><svg class="i"><use href="#i-search"/></svg></div><div><h3>Subtree filter</h3><p>the router sends only the sections we audit</p></div></div>
+      <div class="note"><div class="ico green"><svg class="i"><use href="#i-lock"/></svg></div><div><h3>Read-only by design</h3><p>no edit-config, no commit anywhere: the router is shared</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 9 · Jerome: YANG library bug -->
+<section class="slide revision" data-who="ja" data-name="Jerome" data-part="Technical obstacle" data-sec="Technical Obstacle" data-solves="Solves P1">
+  <div class="glow tl"></div>
+  <div class="wrap" style="gap:24px">
+    <h2>Our hardest bug: the model version read <span class="ri">None</span></h2>
+    <div class="code">
+      <div class="ch"><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/netconf_client.py" target="_blank" rel="noopener">netconf_client.py</a><em>lines <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/netconf_client.py#L183-L185" target="_blank" rel="noopener">183–185</a> · <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/netconf_client.py#L124-L139" target="_blank" rel="noopener">124–139</a> · PR <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/24" target="_blank" rel="noopener">#24</a></em></div>
+<pre data-hl="1,9" style="font-size:21px">revision = parse_module_revision(capabilities) or _revision_from_yang_library(m, capabilities)
+
+def _revision_from_yang_library(m: Any, capabilities: Iterable[str]) -&gt; str | None:
+    if not any(cap.startswith(YANG_LIBRARY_CAP) for cap in capabilities):
+        return None
+    for subtree in yang_library_filters():
+        try:
+            reply = m.get(filter=("subtree", subtree))
+            revision = parse_library_revision(getattr(reply, "data_xml", None) or reply.xml)
+        except Exception:
+            continue
+        if revision:
+            return revision
+    return None</pre>
+    </div>
+    <div class="row" style="gap:20px; align-items:stretch">
+      <div class="card pink grow" style="padding:22px 24px"><h3 style="font-size:27px" class="ri">Symptom</h3><p style="font-size:22px">On the real IOS XE 17.15 router, R00 read None. Our tests passed.</p></div>
+      <div class="card peach grow" style="padding:22px 24px"><h3 style="font-size:27px">Cause</h3><p style="font-size:22px">YANG 1.1 modules are in the YANG library, not the hello (<a href="https://www.rfc-editor.org/rfc/rfc7950#section-5.6.4" target="_blank" rel="noopener">RFC 7950 §5.6.4</a>).</p></div>
+      <div class="card mint grow" style="padding:22px 24px"><h3 style="font-size:27px" class="gi">Fix</h3><p style="font-size:22px"><a href="https://www.rfc-editor.org/rfc/rfc8525" target="_blank" rel="noopener">RFC 8525</a>, then <a href="https://www.rfc-editor.org/rfc/rfc7895" target="_blank" rel="noopener">RFC 7895</a>. Real reply saved as a <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/tests/fixtures/sandbox_c8kv_17_15.xml" target="_blank" rel="noopener">fixture</a>.</p></div>
+      <div style="width:610px; flex:none"><div class="win"><div class="wbar"><i></i><i></i><i></i><span>After the fix · main.py show</span></div><div class="crop"><img src="img/sharp/sandbox-show-revision-608.jpg" alt="PowerShell: python main.py show returns Cat8kv, IOS XE 17.15 and Cisco-IOS-XE-native revision 2024-08-01"></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 10 · Francis: rule -->
+<section class="slide rules" data-who="ft" data-name="Francis" data-part="Compliance engine" data-sec="Compliance Engine" data-solves="Solves P1">
+  <div class="glow tr"></div>
+  <div class="wrap" style="gap:26px">
+    <h2>Every rule is <span class="o">plain data</span></h2>
+    <div class="row" style="gap:30px; align-items:stretch">
+      <div class="code" style="width:560px">
+        <div class="ch"><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/baseline/rules.json" target="_blank" rel="noopener">baseline/rules.json</a><em><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/baseline/rules.json#L31-L44" target="_blank" rel="noopener">R03</a></em></div>
+<pre data-hl="3,4,5" style="font-size:20px">{
+  "id": "R03",
+  "path": "ip/http/server",
+  "check": "equals",
+  "expected": "false",
+  "severity": "High",
+  "controls": [
+    "CIS Cisco IOS XE 17.x Benchmark",
+    "NIST SP 800-53 CM-7"
+  ],
+  "remediation": "no ip http server",
+  "default": "true"
+}</pre>
+      </div>
+      <div class="grow" style="display:flex; flex-direction:column; gap:22px">
+        <div class="card"><div class="note"><div class="ico navy"><svg class="i"><use href="#i-layers"/></svg></div><div><h3><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/auditor.py#L17" target="_blank" rel="noopener">Eight check types</a></h3><p class="mono" style="font-size:21px">equals · present · absent · nonempty · max · between · not_in · all_present</p></div></div></div>
+        <div class="card peach"><div class="note"><div class="ico"><svg class="i"><use href="#i-alert"/></svg></div><div><h3>Defaults matter</h3><p>IOS XE leaves default values out of the running-config. R03's default is <b>true</b>, so a missing leaf still fails.</p></div></div></div>
+      </div>
+    </div>
+    <div class="code">
+      <div class="ch"><span><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/auditor.py" target="_blank" rel="noopener">auditor.py</a> · evaluate_rule</span><em>lines <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/auditor.py#L479-L485" target="_blank" rel="noopener">479–485</a> · excerpt</em></div>
+<pre data-hl="1,4,5" style="font-size:22px">raw = get_path(running, rule.path)
+missing = raw is MISSING
+values = [] if missing else _flatten(raw)
+if missing and rule.default is not None and rule.check != "absent":
+    values, missing = [rule.default], False
+
+ok, kind, shown = _run_check(rule, raw, values, missing)</pre>
+    </div>
+  </div>
+</section>
+
+<!-- 11 · Francis: diff + YANG -->
+<section class="slide layers" data-who="ft" data-name="Francis" data-part="Compliance engine" data-sec="Compliance Engine" data-solves="Solves P1">
+  <div class="glow tl"></div>
+  <div class="wrap">
+    <h2>Two layers of checks, <span class="o">both tied to YANG</span></h2>
+    <div class="code">
+      <div class="ch"><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/auditor.py" target="_blank" rel="noopener">auditor.py</a><em>lines <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/auditor.py#L446-L454" target="_blank" rel="noopener">446–454</a> · <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/auditor.py#L233-L235" target="_blank" rel="noopener">233–235</a> · excerpt</em></div>
+<pre data-hl="3,7">def diff_baseline(running: dict, baseline: Baseline) -&gt; list[Finding]:
+    out: list[Finding] = []
+    _diff(baseline.content, running, [], out)
+    return out
+
+def validate_rule_paths(rules: list[Rule], yang_paths: set[str]) -&gt; list[str]:
+    return [r.path for r in rules if r.path not in yang_paths]</pre>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="card"><div class="stat-s">18</div><p><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/baseline/rules.json" target="_blank" rel="noopener">rules</a> mapped to <b>NIST SP 800-53, CIS and DISA STIG</b></p></div>
+      <div class="card hot"><div class="stat-s" style="color:#fff">6,599</div><p>real <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/yang/cisco-xe-17181-native-paths.txt" target="_blank" rel="noopener" style="text-decoration-color:#fff">paths</a> of <b>Cisco-IOS-XE-native 17.18.1</b>: a typo in a rule fails loudly</p></div>
+      <div class="card"><div class="stat-s">2</div><p><a href="https://github.com/zaiddan27/devasc-config-auditor/tree/v1.0.0/baseline" target="_blank" rel="noopener">baselines</a>: <b>golden</b> for tests, <b>sandbox</b> for the live router</p></div>
+    </div>
+    <p style="font-size:25px">diff_baseline reports every value as <b>missing, changed or unexpected</b>, matching lists by key (name, id, ip-address), not by position.</p>
+  </div>
+</section>
+
+<!-- 12 · John Patrick: send_message -->
+<section class="slide delivery" data-who="jn" data-name="John Patrick" data-part="Webex API" data-sec="Webex Alerting" data-solves="Solves P2">
+  <div class="glow tr"></div>
+  <div class="wrap">
+    <h2>REST over HTTPS that <span class="o">survives a bad day</span></h2>
+    <div class="code">
+      <div class="ch"><span><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py" target="_blank" rel="noopener">webex_notifier.py</a> · send_message</span><em>lines <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py#L198-L215" target="_blank" rel="noopener">198–215</a> · excerpt</em></div>
+<pre data-hl="1,8,9,11,12">headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
+payload = {"roomId": room_id, "markdown": markdown}
+
+for attempt in range(max_retries + 1):
+    last = attempt == max_retries
+    response = http.post(MESSAGES_URL, headers=headers, json=payload, timeout=TIMEOUT)
+    code = response.status_code
+    if code == 429 and not last:
+        sleep(_retry_wait(response))
+        continue
+    if code &gt;= 500 and not last:
+        sleep(min(2**attempt, 8))
+        continue</pre>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="note"><div class="ico navy"><svg class="i"><use href="#i-lock"/></svg></div><div><h3>Bearer token</h3><p>read from the environment, never printed, not even in an error</p></div></div>
+      <div class="note"><div class="ico"><svg class="i"><use href="#i-clock"/></svg></div><div><h3>429 Too Many Requests</h3><p>wait the <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py#L175-L180" target="_blank" rel="noopener">Retry-After</a> seconds (max 60), then retry</p></div></div>
+      <div class="note"><div class="ico red"><svg class="i"><use href="#i-repeat"/></svg></div><div><h3>5xx server error</h3><p>back off 1, 2, 4 s, up to 3 retries. A duplicate beats a missed alert.</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 13 · John Patrick: fingerprint -->
+<section class="slide fingerprint" data-who="jn" data-name="John Patrick" data-part="Webex API" data-sec="Webex Alerting" data-solves="Solves P2">
+  <div class="glow tl"></div>
+  <div class="wrap" style="gap:24px">
+    <h2>Alert once, <span class="o">alert the right people</span></h2>
+    <div class="row" style="gap:30px; flex:1; min-height:0">
+      <div class="grow" style="display:flex; flex-direction:column; gap:22px; min-width:0">
+        <div class="code">
+          <div class="ch"><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py" target="_blank" rel="noopener">webex_notifier.py</a><em>lines <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py#L239-L251" target="_blank" rel="noopener">239–251</a> · <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py#L281-L283" target="_blank" rel="noopener">281–283</a></em></div>
+<pre data-hl="3,9,12">def fingerprint(report: dict) -&gt; str:
+    device = report.get("device") or {}
+    who = str(device.get("host") or device.get("hostname") or "")
+    pairs = sorted(
+        (str(f.get("rule_id")), json.dumps(f.get("actual"), sort_keys=True, default=str))
+        for f in report.get("findings", [])
+        if f.get("status") == "fail"
+    )
+    return hashlib.sha256(json.dumps([who, pairs]).encode("utf-8")).hexdigest()
+
+current = fingerprint(report)
+if not force and _read_state(path).get("fingerprint") == current:
+    return NotifyResult(False, "duplicate")</pre>
+        </div>
+        <div class="grid" style="grid-template-columns:repeat(2,1fr); gap:22px">
+          <div class="note"><div class="ico navy"><svg class="i"><use href="#i-repeat"/></svg></div><div><h3>Same drift, no repeat</h3><p>same device + same failures = same SHA-256, so L1 is not spammed</p></div></div>
+          <div class="note"><div class="ico"><svg class="i"><use href="#i-users"/></svg></div><div><h3>Device in the hash</h3><p>from Elijah's review of <a href="https://github.com/zaiddan27/devasc-config-auditor/pull/19" target="_blank" rel="noopener">#19</a>: two routers, two alerts</p></div></div>
+        </div>
+      </div>
+      <div style="width:803px; flex:none">
+        <div class="win"><div class="wbar"><i></i><i></i><i></i><span>Webex · L1 Support – Config Auditor</span></div><div class="crop"><img src="img/sharp/webex-alert-1185.jpg" alt="Webex alert: Configuration drift detected on Cat8kv, with expected, actual and fix for each finding"></div><div class="crop" aria-hidden="true"><img src="img/sharp/webex-alert-1880.jpg" alt="Webex alert: Configuration drift detected on Cat8kv, with expected, actual and fix for each finding"></div></div>
+        <div class="cap"><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py#L126" target="_blank" rel="noopener">Written for L1</a>: R03 flags plain HTTP. L1 sees the expected value, the actual setting and the fix: <b class="mono">no ip http server</b>.<span class="run">15 Dec 2026, 9:28 PM · Golden baseline v1</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 14 · Elijah: CLI -->
+<section class="slide reports" data-who="ed" data-name="Elijah" data-part="CLI &amp; reports" data-sec="CLI &amp; Reports" data-solves="Solves P2 · P3">
+  <div class="glow tr"></div>
+  <div class="wrap">
+    <h2>Worst problem first, and an exit code <span class="o">that means something</span></h2>
+    <div class="row" style="gap:30px; align-items:flex-start">
+      <div class="code" style="width:800px">
+        <div class="ch"><span><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/main.py#L31" target="_blank" rel="noopener">main.py</a> · <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/ui.py#L218-L227" target="_blank" rel="noopener">ui.py</a></span><em>line 31 · lines 218–227</em></div>
+<pre data-hl="1,8,9" style="font-size:22px">EXIT_OK, EXIT_DRIFT, EXIT_ERROR = 0, 1, 2
+
+def _sorted_findings(report: dict) -&gt; list[dict]:
+    findings = list(report.get("findings", []))
+    return sorted(
+        findings,
+        key=lambda f: (
+            0 if f.get("status") == "fail" else 1,
+            SEVERITY_ORDER.get(f.get("severity"), 9),
+            str(f.get("rule_id")),
+        ),
+    )</pre>
+      </div>
+      <div class="grow" style="min-width:0">
+        <div class="win"><div class="wbar"><i></i><i></i><i></i><span>python main.py audit --failed-only</span></div><div class="crop"><img src="img/sharp/sandbox-audit-left-1068.jpg" alt="Audit table with High findings on top"></div></div>
+        <div class="cap">High findings on top (15 Dec run, golden baseline).</div>
+      </div>
+    </div>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr)">
+      <div class="note"><div class="ico navy"><svg class="i"><use href="#i-term"/></svg></div><div><h3>0 · 1 · 2</h3><p>compliant · drift · error. Jenkins marks 1 <b>UNSTABLE</b> and 2 <b>FAILED</b>.</p></div></div>
+      <div class="note"><div class="ico"><svg class="i"><use href="#i-file"/></svg></div><div><h3><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/ui.py#L388" target="_blank" rel="noopener">JSON · CSV · HTML</a></h3><p>one audit, three formats for the change record</p></div></div>
+      <div class="note"><div class="ico green"><svg class="i"><use href="#i-check"/></svg></div><div><h3>From review (<a href="https://github.com/zaiddan27/devasc-config-auditor/pull/3" target="_blank" rel="noopener">#3</a>)</h3><p><span class="mono">record</span> needs --force to overwrite; file names in UTC</p></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 15 · Live demo -->
+<section class="slide demo" data-who="ja ft" data-name="Jerome + Francis" data-part="Live, one take" data-sec="Live Demo" data-solves="Proves S1 · S2">
+  <div class="glow full" style="opacity:.55"></div>
+  <div class="wrap">
+    <div class="row" style="align-items:center; gap:24px"><span class="pill live">Live · one take</span></div>
+    <h2>A real router, a real alert, <span class="o">and the router agrees</span></h2>
+    <div class="grid">
+      <div class="card"><div class="row" style="align-items:center; gap:16px"><div class="ico navy" style="margin:0"><svg class="i"><use href="#i-router"/></svg></div><div class="stat-s" style="font-size:56px">1</div></div><h3>Pull</h3><span class="mono pill">python main.py show</span><p style="font-size:24px">NETCONF to the DevNet Catalyst 8000v. Model revision from the YANG library.</p></div>
+      <div class="card"><div class="row" style="align-items:center; gap:16px"><div class="ico" style="margin:0"><svg class="i"><use href="#i-search"/></svg></div><div class="stat-s" style="font-size:56px">2</div></div><h3>Audit</h3><span class="mono pill">python main.py audit --baseline baseline/sandbox-baseline.json --notify --export html</span><p style="font-size:24px">Drift found, worst first, exit code 1.</p></div>
+      <div class="card"><div class="row" style="align-items:center; gap:16px"><div class="ico red" style="margin:0"><svg class="i"><use href="#i-bell"/></svg></div><div class="stat-s" style="font-size:56px">3</div></div><h3>Alert</h3><span class="mono pill">Webex · L1 Support</span><p style="font-size:24px">The alert arrives in the same minute, with the fix.</p></div>
+      <div class="card hot"><div class="row" style="align-items:center; gap:16px"><div class="ico navy" style="margin:0"><svg class="i"><use href="#i-check"/></svg></div><div class="stat-s" style="font-size:56px; color:#fff">4</div></div><h3>Verify</h3><span class="mono pill">show running-config | include ip http</span><p style="font-size:24px">On the router itself: it agrees with the auditor.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 16 · CI/CD -->
+<section class="slide pipeline" data-who="ja" data-name="Jerome" data-part="Live CI/CD" data-sec="Live CI/CD" data-solves="Proves S3">
+  <div class="glow tr"></div>
+  <div class="wrap" style="gap:22px">
+    <div class="row" style="align-items:center; gap:24px"><span class="pill live">Live · merge → Jenkins → Webex</span></div>
+    <h2>Merge on GitHub. <span class="o">Jenkins does the rest.</span></h2>
+    <div class="chain"><span class="pill s">Merge PR</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">GitHub webhook</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Checkout</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Setup</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Lint</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Unit tests · 201</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill">Offline audit</span><span class="to"><svg class="i"><use href="#i-arrow"/></svg></span><span class="pill s">Webex</span></div>
+    <div class="row" style="gap:30px; flex:1; min-height:0; align-items:flex-start">
+      <div style="width:1004px; flex:none">
+        <div class="win light"><div class="wbar"><i></i><i></i><i></i><span>Jenkins · devasc-config-auditor · stage view</span><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/Jenkinsfile" target="_blank" rel="noopener">Jenkinsfile</a></div><div class="crop"><img src="img/sharp/jenkins-stages-1552.jpg" alt="Jenkins stage view, builds 1 to 4"></div></div>
+        <div class="cap">Builds #1–#4; #2 ran the live audit and turned yellow (UNSTABLE).</div>
+      </div>
+      <div class="grow" style="display:flex; flex-direction:column; gap:20px; min-width:0">
+        <div class="win"><div class="wbar"><i></i><i></i><i></i><span>Webex · build message</span><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/webex_notifier.py#L294" target="_blank" rel="noopener">code</a></div><div class="crop"><img src="img/sharp/webex-build-1230.jpg" alt="Webex: Build #2 unstable with job, commit and tests"></div></div>
+        <div class="note"><div class="ico green"><svg class="i"><use href="#i-check"/></svg></div><div><h3><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/Jenkinsfile#L126-L148" target="_blank" rel="noopener">Offline audit</a></h3><p>drift fixture must exit 1, compliant must exit 0</p></div></div>
+        <div class="note"><div class="ico"><svg class="i"><use href="#i-alert"/></svg></div><div><h3><a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/Jenkinsfile#L150-L170" target="_blank" rel="noopener">Drift = UNSTABLE</a></h3><p>not failed. <a href="https://github.com/zaiddan27/devasc-config-auditor/blob/v1.0.0/Jenkinsfile#L58-L64" target="_blank" rel="noopener">Webhook</a>, 5-minute poll as safety net</p></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 17 · Conclusion -->
+<section class="slide summary" data-who="all" data-name="All four" data-part="Conclusion" data-sec="Conclusion">
+  <div class="glow tl"></div>
+  <div class="wrap" style="gap:24px">
+    <h2>Drift nobody noticed is now <span class="o">caught, explained and tested.</span></h2>
+    <table class="cmp">
+      <tr>
+        <td style="width:30%"><div class="card pink" style="padding:20px 24px"><span class="pill p">P1</span><span style="font:700 28px var(--display); margin-left:12px">Drift goes unnoticed</span></div></td>
+        <td style="width:64px; text-align:center; color:var(--orange); font-size:40px"><svg class="i"><use href="#i-arrow"/></svg></td>
+        <td style="width:34%"><div class="card peach" style="padding:20px 24px"><span class="pill s">S1</span><span style="font-size:25px; margin-left:12px; color:var(--slate)">NETCONF audit vs YANG baseline + 18 rules</span></div></td>
+        <td style="width:64px; text-align:center; color:var(--orange); font-size:40px"><svg class="i"><use href="#i-arrow"/></svg></td>
+        <td><div class="card mint" style="padding:20px 24px"><span class="pill ok">Proven</span><span style="font-size:25px; margin-left:12px; color:var(--slate)">live audit, slide 15 steps 1–2</span></div></td>
+      </tr>
+      <tr>
+        <td><div class="card pink" style="padding:20px 24px"><span class="pill p">P2</span><span style="font:700 28px var(--display); margin-left:12px">L1 can't act</span></div></td>
+        <td style="text-align:center; color:var(--orange); font-size:40px"><svg class="i"><use href="#i-arrow"/></svg></td>
+        <td><div class="card peach" style="padding:20px 24px"><span class="pill s">S2</span><span style="font-size:25px; margin-left:12px; color:var(--slate)">Webex alert with the fix, sent once</span></div></td>
+        <td style="text-align:center; color:var(--orange); font-size:40px"><svg class="i"><use href="#i-arrow"/></svg></td>
+        <td><div class="card mint" style="padding:20px 24px"><span class="pill ok">Proven</span><span style="font-size:25px; margin-left:12px; color:var(--slate)">L1 alert + router check, steps 3–4</span></div></td>
+      </tr>
+      <tr>
+        <td><div class="card pink" style="padding:20px 24px"><span class="pill p">P3</span><span style="font:700 28px var(--display); margin-left:12px">Automation adds risk</span></div></td>
+        <td style="text-align:center; color:var(--orange); font-size:40px"><svg class="i"><use href="#i-arrow"/></svg></td>
+        <td><div class="card peach" style="padding:20px 24px"><span class="pill s">S3</span><span style="font-size:25px; margin-left:12px; color:var(--slate)">read-only + 201 tests on every merge</span></div></td>
+        <td style="text-align:center; color:var(--orange); font-size:40px"><svg class="i"><use href="#i-arrow"/></svg></td>
+        <td><div class="card mint" style="padding:20px 24px"><span class="pill ok">Proven</span><span style="font-size:25px; margin-left:12px; color:var(--slate)">live merge → Jenkins, slide 16</span></div></td>
+      </tr>
+    </table>
+    <div class="grid" style="grid-template-columns:repeat(3,1fr); margin-top:auto">
+      <div class="card" style="padding:22px 26px"><p class="disp" style="font-size:27px; line-height:1.25; color:var(--navy); font-weight:600">"A rule you never tested on a real device isn't finished."</p><p style="font-size:20px; margin-top:8px; color:var(--ink); font-weight:700">Francis</p></div>
+      <div class="card" style="padding:22px 26px"><p class="disp" style="font-size:27px; line-height:1.25; color:var(--navy); font-weight:600">"The hard part of an API is the 429s, not the happy path."</p><p style="font-size:20px; margin-top:8px; color:var(--ink); font-weight:700">John Patrick</p></div>
+      <div class="card" style="padding:22px 26px"><p class="disp" style="font-size:27px; line-height:1.25; color:var(--navy); font-weight:600">"Code review found real bugs. It's not a formality."</p><p style="font-size:20px; margin-top:8px; color:var(--ink); font-weight:700">Elijah</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- 18 · Thank you -->
+<section class="slide closing" data-who="ja" data-name="Jerome" data-part="Close" data-sec="Thank You">
+  <div class="glow full"></div>
+  <div class="wrap">
+    <h1>Thank you.</h1>
+    <p class="lead" style="font-size:32px"><b>Team NEVER GROW OLD</b>Jerome N. Ancheta · Francis Iñigo B. Torres<br>John Patrick SD. Naborte · Elijah M. Dela Vega</p>
+    <div>
+      <p style="font-size:30px; font-weight:700; color:var(--navy); margin-bottom:22px">What comes next</p>
+      <div class="row" style="flex-wrap:wrap; gap:12px"><span class="pill">Many devices per run</span><span class="pill">Acknowledge buttons for L1 in Webex</span><span class="pill">gNMI streaming</span><span class="pill">OpenConfig models</span><span class="pill">Dry-run remediation</span></div>
+    </div>
+  </div>
+  <div class="card" style="position:absolute; right:96px; top:185px; width:660px; z-index:3; display:flex; flex-direction:column; align-items:center; gap:20px; padding:40px">
+    <img src="img/qr-repo.svg" alt="QR code to the GitHub repository" style="width:430px; height:430px; border-radius:16px">
+    <a class="mono" href="https://github.com/zaiddan27/devasc-config-auditor" target="_blank" rel="noopener" style="font-size:21px; color:var(--navy)">github.com/zaiddan27/devasc-config-auditor</a>
+    <a class="pill s" href="https://github.com/zaiddan27/devasc-config-auditor/releases/tag/v1.0.0" target="_blank" rel="noopener" style="text-decoration:none">Release v1.0.0</a>
+  </div>
+</section>
+
+<div id="proof" hidden role="dialog" aria-modal="true" aria-label="Full screenshot"><button class="pill">Close (Esc)</button><img alt=""></div>
+<div class="top"><div class="who" id="who"></div><div class="tag"><span id="solves"></span><span class="sec" id="sec"></span><span class="num" id="num"></span></div></div>
+<div class="foot"><span>Automated Network Configuration Auditor · NEVER GROW OLD</span><span></span></div>
+</div>
+
+<nav id="clicker" aria-label="Slide controls">
+  <button type="button" id="c-prev" aria-label="Previous slide"><svg class="i"><use href="#i-arrow"/></svg></button>
+  <span id="c-num" aria-live="polite">01 / 18</span>
+  <button type="button" id="c-next" aria-label="Next slide"><svg class="i"><use href="#i-arrow"/></svg></button>
+  <button type="button" id="c-full" aria-label="Full screen">Full screen</button>
+</nav>
+<div id="blank" hidden></div>
+<div id="hint" role="status" hidden></div>
+
+
+<script>
+(function () {
+  const KW = /^(def|return|if|else|elif|for|in|not|is|with|as|try|except|raise|and|or|continue|None|True|False|lambda)$/;
+  const TOKEN = /(#[^\n]*)|(f?"(?:[^"\\\n]|\\.)*"|f?'(?:[^'\\\n]|\\.)*')|([A-Za-z_][A-Za-z_0-9]*)(?=\s*\()|([A-Za-z_][A-Za-z_0-9]*)|(\b\d+\b)/g;
+  const esc = s => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  function colour(src, json) {
+    let out = "", last = 0, m; TOKEN.lastIndex = 0;
+    while ((m = TOKEN.exec(src))) {
+      out += esc(src.slice(last, m.index)); const t = esc(m[0]);
+      if (m[1] && !json) out += `<span class="tk-c">${t}</span>`;
+      else if (m[2]) out += `<span class="tk-s">${t}</span>`;
+      else if (m[3]) out += KW.test(m[3]) ? `<span class="tk-k">${t}</span>` : `<span class="tk-f">${t}</span>`;
+      else if (m[4]) out += KW.test(m[4]) ? `<span class="tk-k">${t}</span>` : t;
+      else if (m[5]) out += `<span class="tk-n">${t}</span>`;
+      else out += t;
+      last = TOKEN.lastIndex;
+    }
+    return out + esc(src.slice(last));
+  }
+  document.querySelectorAll(".code pre").forEach(pre => {
+    const json = pre.textContent.trim().startsWith("{");
+    const hl = (pre.dataset.hl || "").split(",").map(Number).filter(Boolean);
+    pre.innerHTML = colour(pre.textContent, json).split("\n").map((l, i) => {
+      const c = ["l"]; if (hl.includes(i + 1)) c.push("hl"); if (/tk-c">#\s…/.test(l)) c.push("el");
+      return `<span class="${c.join(" ")}">${l || " "}</span>`;
+    }).join("");
+  });
+
+  const AV = { ja: "JA", ft: "FT", jn: "JN", ed: "ED" };
+  const slides = [...document.querySelectorAll("section.slide")];
+  const total = slides.length;
+  const who = document.getElementById("who"), sec = document.getElementById("sec"), num = document.getElementById("num"), solves = document.getElementById("solves");
+  let cur = 0;
+  function show(n) {
+    cur = Math.max(0, Math.min(total - 1, n));
+    const s = slides[cur];
+    slides.forEach((x, i) => x.classList.toggle("on", i === cur));
+    document.getElementById("stage").dataset.slide = s.classList[1] || "";
+    const ids = s.dataset.who === "all" ? ["ja", "ft", "jn", "ed"] : s.dataset.who.split(" ");
+    who.innerHTML = `<span class="avs">${ids.map(k => `<span class="av ${k}">${AV[k]}</span>`).join("")}</span><span><b>${s.dataset.name}</b> · ${s.dataset.part}</span>`;
+    sec.textContent = `[ ${s.dataset.sec} ]`;
+    solves.innerHTML = s.dataset.solves ? `<span class="pill ${s.dataset.solves.startsWith("Proves") ? "ok" : "s"}" style="font-size:19px">${s.dataset.solves}</span>` : "";
+    num.textContent = `${String(cur + 1).padStart(2, "0")} / ${total}`;
+    document.getElementById("c-num").textContent = num.textContent;
+    history.replaceState(null, "", "#" + (cur + 1));
+  }
+  const proof = document.getElementById("proof");
+  const fullImage = proof.querySelector("img");
+  let opener;
+  document.querySelectorAll(".win").forEach(win => {
+    const img = win.querySelector("img");
+    const button = document.createElement("button");
+    button.className = "capture";
+    button.textContent = "Full image";
+    win.querySelector(".wbar").append(button);
+    button.onclick = () => {
+      opener = button;
+      fullImage.src = img.src;
+      fullImage.alt = img.alt;
+      proof.hidden = false;
+      proof.querySelector("button").focus({preventScroll:true});
+    };
+  });
+  function closeProof() {
+    proof.hidden = true;
+    if (opener) opener.focus({preventScroll:true});
+  }
+  proof.onclick = closeProof;
+  // Cold open (slide 0): shown when the deck opens with no slide number or #0.
+  // Next plays the clip; it fades into slide 1 when it ends. Next again skips it. Back from slide 1 returns to it.
+  const intro = document.getElementById("intro"), introVid = document.getElementById("introVid");
+  let inIntro = false;
+  function openIntro() {
+    inIntro = true; intro.hidden = false; intro.classList.remove("out");
+    introVid.pause(); introVid.currentTime = 0;
+    slides.forEach(x => x.classList.remove("on"));
+    document.getElementById("c-num").textContent = "Intro";
+    history.replaceState(null, "", "#0");
+  }
+  function closeIntro() {
+    if (!inIntro) return;
+    inIntro = false; introVid.pause(); show(0);
+    intro.classList.add("out");
+    setTimeout(() => { if (!inIntro) intro.hidden = true; }, 320);
+  }
+  introVid.addEventListener("ended", closeIntro);
+  function go(d) {
+    if (inIntro) {
+      if (d > 0) { if (introVid.paused && introVid.currentTime === 0) introVid.play().catch(closeIntro); else closeIntro(); }
+      return;
+    }
+    if (d < 0 && cur === 0) { openIntro(); return; }
+    show(cur + d);
+  }
+  const start = parseInt(location.hash.slice(1), 10);
+  show(Number.isFinite(start) && start > 0 ? start - 1 : 0);
+  if (!(Number.isFinite(start) && start > 0)) openIntro();
+  document.addEventListener("keydown", e => {
+    if (!proof.hidden) {
+      if (e.key === "Escape") closeProof();
+      if (e.key === "Tab") e.preventDefault();
+      return;
+    }
+    // Presenter remotes: PageDown/PageUp step, B or . blanks the screen, F5 goes full screen.
+    if (!blank.hidden) { e.preventDefault(); blank.hidden = true; return; }
+    if (["b", "B", "."].includes(e.key)) { e.preventDefault(); blank.hidden = false; return; }
+    if (e.key === "F5") { e.preventDefault(); toggleFull(true); return; }
+    if (e.target.closest("a,button") && e.key === "Enter") return;
+    if (["ArrowRight", "PageDown", " ", "Enter"].includes(e.key)) { e.preventDefault(); go(1); }
+    else if (["ArrowLeft", "PageUp", "Backspace"].includes(e.key)) { e.preventDefault(); go(-1); }
+    else if (e.key === "Home") { closeIntro(); show(0); } else if (e.key === "End") { closeIntro(); show(total - 1); }
+    else if (e.key === "f" || e.key === "F") toggleFull();
+  });
+  const blank = document.getElementById("blank");
+  blank.onclick = () => { blank.hidden = true; };
+  const hintBox = document.getElementById("hint");
+  let hintTimer;
+  function hint(msg) {
+    hintBox.textContent = msg; hintBox.hidden = false;
+    clearTimeout(hintTimer); hintTimer = setTimeout(() => { hintBox.hidden = true; }, 6000);
+  }
+  const BLOCKED = "Full screen is blocked in this window. Open index.html in Chrome itself, or press F11.";
+  function toggleFull(onlyEnter) {
+    const d = document, el = d.documentElement;
+    if (d.fullscreenElement || d.webkitFullscreenElement) {
+      if (!onlyEnter) (d.exitFullscreen || d.webkitExitFullscreen).call(d);
+      return;
+    }
+    const req = el.requestFullscreen || el.webkitRequestFullscreen;
+    if (!req || d.fullscreenEnabled === false) { hint(BLOCKED); return; }
+    try { Promise.resolve(req.call(el)).catch(() => hint(BLOCKED)); } catch (_) { hint(BLOCKED); }
+  }
+  document.getElementById("c-prev").onclick = () => go(-1);
+  document.getElementById("c-next").onclick = () => go(1);
+  document.getElementById("c-full").onclick = () => toggleFull();
+  // Hide the clicker and the pointer 2 s after the mouse stops, so neither shows in the recording.
+  let idleTimer;
+  function wake() { document.body.classList.remove("idle"); clearTimeout(idleTimer); idleTimer = setTimeout(() => document.body.classList.add("idle"), 2000); }
+  document.body.classList.add("idle");   // start hidden; the first mouse move shows it
+  addEventListener("mousemove", wake);
+  document.addEventListener("click", e => { if (e.target.closest("a,button,#proof,#clicker,#blank")) return; go(e.shiftKey ? -1 : 1); });
+  const stage = document.getElementById("stage");
+  function fit() { const k = Math.min(innerWidth / 1920, innerHeight / 1080); stage.style.transform = `scale(${k}) translate(-50%, -50%)`; }
+  addEventListener("resize", fit); fit();
+
+})();
+</script>
+</body>
+</html>
