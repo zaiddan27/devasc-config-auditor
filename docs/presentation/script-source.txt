@@ -1,0 +1,93 @@
+T|Video Pitch Script: Automated Network Configuration Auditor
+P|Team NEVER GROW OLD · IT26210 DEVASC · about 9 minutes with live waits (limit 10:00) · deck: AA-config-auditor/presentation/index.html (18 slides)
+P|How to use it: Jerome shares the deck the whole time and presses Next (→ or Space) at every ▶ SLIDE cue. Switch to a live window at every LIVE cue, then come back to the deck. Read your lines out loud once, then say them in your own words; reading off the screen shows. F = full screen.
+P|Rubric: Live Demonstration 25% (sections 9–10) · Technical Explanation & Contributions 15% (3, 5–8) · Agile Process & Collaboration 10% (4) · Presentation & A/V 10% (1, 2, 11 and every hand-off).
+H|1. Cold open (0:00–0:12) · Jerome, voice only
+N|[The deck opens on the intro: John Patrick's 5 s clip of the real Dec 15 alert, built into the deck. Press Next once to play it and speak over it. It fades into slide 1 by itself.]
+S|Jerome: This alert reached our Level 1 support room from a real Cisco router in Cisco's DevNet lab. Nobody logged in to find the problem. Our tool did.
+H|2. The pitch (0:12–0:50) · Jerome, camera
+C|▶ SLIDE 1 · Title (appears by itself after the clip: don't press Next here)
+S|Jerome: Hi, we're Team NEVER GROW OLD, and this is the Automated Network Configuration Auditor. It tells Level 1 support, within a minute, when a router drifts from policy, and exactly how to fix it.
+C|▶ SLIDE 2 · The problem
+S|Jerome: Networks break most often when someone changes them. Google studied over a hundred major failures on its own network, and many of them happened during a configuration change. We saw it too: in our first audit of a real DevNet router, seventeen of our twenty-six checks failed. Three problems: drift goes unnoticed, L1 can't act, and automation itself becomes a new risk.
+C|▶ SLIDE 3 · What we built
+S|Jerome: So we built a tool for all three. For drift, it audits the config over NETCONF against a YANG baseline and eighteen rules. For L1, it sends one Webex alert with the fix, not a flood. And for safety, it's read-only, and Jenkins tests every merge to main.
+H|3. The team (0:50–1:12) · all four, camera
+C|▶ SLIDE 4 · The proponents
+S|Jerome: I'm Jerome Ancheta, Scrum Leader. I built the NETCONF client and the Jenkins pipeline.
+S|Francis: Francis Torres. I built the compliance engine: the rules and the baseline.
+S|John Patrick: John Patrick Naborte. I built the Webex alerts and wrote the README.
+S|Elijah: Elijah Dela Vega, Recorder. I built the command line and the reports, and kept our sprint log. Here's how we worked.
+H|4. How we worked (1:12–2:20) · Elijah
+C|▶ SLIDE 5 · How we worked
+S|Elijah: We ran this as a Scrum sprint. Every task is a card on our board, with one owner. Jerome, as Scrum Leader, ran planning, review pairs, and merges. I was the Recorder: every meeting, decision, and blocker is in our sprint log.
+S|Elijah: We planned on December 14 over Google Meet, held a stand-up the next night, and talked in [our group chat: say which one] in between.
+S|Elijah: Our rule: nobody pushes straight to main. Branch, open a pull request, a teammate reviews it, then it merges. GitHub enforces one approval, no bypass.
+C|▶ SLIDE 6 · The proof is on GitHub
+N|[LIVE, browser: board → pull requests (all Approved) → Settings → Rules (protect-main) → PR #19 review thread → Insights → Contributors → docs/SPRINT-LOG.md. Then back to the deck.]
+S|Elijah: Reviews caught real bugs: I found John Patrick's duplicate check ignored the device. He fixed it, with tests.
+C|▶ SLIDE 7 · Obstacle: time
+S|Elijah: Our obstacle was time: we started a day behind, and I got sick mid-sprint. A daily step list and a fixed merge order got us through.
+S|Elijah: In our retrospective we agreed: reviews caught two real bugs, so they were worth it. Next time we start earlier and set up the Jenkins webhook on day one. Jerome?
+H|5. NETCONF client (2:20–3:15) · Jerome
+C|▶ SLIDE 8 · Read the running-config
+S|Jerome: My part talks to the router. One line is the core: open a NETCONF session over SSH, port 830, call get-config with a subtree filter, and get back only the sections we audit. No edit-config anywhere — it only reads, because this router is shared with other DevNet users.
+C|▶ SLIDE 9 · Our hardest bug
+S|Jerome: Our hardest bug: on the real router, the model version read None, even though our tests passed. The reason: this router lists its YANG 1.1 model in the YANG library, not in the NETCONF hello, exactly as RFC 7950 says. Our test files only had it in the hello. So the fix asks the YANG library first, RFC 8525, then the older RFC 7895, and we saved the router's real reply as a test fixture, so the bug can't come back. Francis?
+H|6. Compliance engine (3:15–4:05) · Francis
+C|▶ SLIDE 10 · Every rule is plain data
+S|Francis: Every rule is plain data. R03 checks YANG path ip, http, server: does it equal false? High severity, mapped to CIS and NIST 800-53 CM-7, fix: no ip http server.
+S|Francis: evaluate_rule reads that path, then runs one of eight check types. IOS XE often hides default settings, so a rule can say what a missing value should mean.
+C|▶ SLIDE 11 · Two layers of checks
+S|Francis: diff_baseline compares every value against our baseline: missing, changed, or unexpected. Lists match by key, like a name or IP, not by position.
+S|Francis: And validate_rule_paths checks every path against Cisco's real YANG model, all 6,599 of them. A typo now fails loudly, not silently. John Patrick?
+H|7. Webex alerting (4:05–4:55) · John Patrick
+C|▶ SLIDE 12 · REST over HTTPS
+S|John Patrick: send_message makes one REST POST over HTTPS to the Webex Messages API. The bot token is sent in a Bearer header. It comes from the environment and is never printed.
+S|John Patrick: A 429 means we're sending too fast; we wait the Retry-After seconds, then retry. On a 5xx, a server error on their side, we back off and retry, up to three times. We'd rather send one alert twice than miss it.
+C|▶ SLIDE 13 · Alert once
+S|John Patrick: But no spam either: fingerprint takes a SHA-256 hash of the device and every failed check, so the same drift never repeats. The device is in that hash from Elijah's review.
+S|John Patrick: And the message is written for L1 to act on: device, time, each failure by severity, the fix command, and next steps. Elijah?
+H|8. Command line and reports (4:55–5:30) · Elijah
+C|▶ SLIDE 14 · Worst problem first
+S|Elijah: _sorted_findings puts failures first, then sorts them by severity, so the worst problem is always on top. export_report writes that result as JSON, CSV, or HTML, for the change record. From Jerome's review: record refuses to overwrite a saved reply without --force, and every file name is in UTC.
+S|Elijah: And the exit code carries real meaning: zero means compliant, one means drift, two means an error. That's how Jenkins tells "out of policy" apart from "broken". Let's run it live. Jerome?
+H|9. Live demo (5:30–7:35) · all four · one take, no cuts, clock visible · Jerome types, each member narrates their own module
+C|▶ SLIDE 15 · Live demonstration (show it for 3 seconds)
+N|[LIVE, terminal: python main.py --help]
+S|Jerome: One take from here, clock in the corner.
+N|[python main.py show]
+S|Jerome: Show pulls the config over NETCONF from the DevNet Catalyst 8000v: hostname, IOS XE 17.15, and the model revision from the YANG library.
+N|[python main.py audit --baseline baseline/sandbox-baseline.json --notify --export html]
+S|Jerome: Now the audit, with Webex on and an HTML report.
+S|Francis: Drift detected: [read the number off the screen] checks failed. R03: the plain HTTP server is on, rated High — HTTP sends logins in clear text. [point at one more finding and say why it matters] Exit code one.
+N|[start the HTML file the terminal just printed: Saved HTML report: reports\audit-…html]
+S|Elijah: And here's the same result as an HTML report, ready to attach to the change record, worst problem first.
+N|[Phone or Webex window]
+S|John Patrick: On L1's side, my alert arrived at [time], the same minute. Device, each failure by severity, and the fix command, right there.
+N|[ssh to the router: show clock, then show running-config | include ip http]
+S|Jerome: Now the router itself: show clock, then show running-config, include ip http. It shows ip http server. The router agrees with the auditor.
+N|[If the alert says it was already sent (same drift as the dry run): rerun with --force-notify and say "The duplicate check stopped a second alert. That's what L1 wants. I'm forcing it for the demo."]
+H|10. CI/CD live (7:35–8:20) · Jerome
+C|▶ SLIDE 16 · Merge on GitHub (show it for 2 seconds)
+N|[LIVE, browser: Elijah's approved sprint-log pull request]
+S|Jerome: Last proof: CI/CD. Elijah's sprint-log pull request, approved. Merging now. [click Merge] Commit [first 7 characters of the merge SHA].
+N|[Jenkins: the new build appears, "Started by GitHub push", same SHA. Let the 22–40 s build run on screen.]
+S|Jerome: That merge fires a webhook; Jenkins starts on its own, on that exact commit: lint, 201 unit tests, then an offline audit.
+N|[Test result green, then the Webex build message]
+S|Jerome: And the build result lands in Webex.
+H|11. Close (8:20–8:45) · all four, camera
+C|▶ SLIDE 17 · Conclusion
+S|Jerome: Three fixes, proven live tonight: audit for drift, Webex alert for L1, Jenkins for safety.
+S|Francis: A rule you never tested on a real device isn't finished.
+S|John Patrick: The hard part of an API is the 429s, not the happy path.
+S|Elijah: Code review found real bugs. It's not a formality.
+C|▶ SLIDE 18 · Thank you
+S|Jerome: Next: many devices at once, and buttons for L1 to acknowledge alerts right in Webex. The code is at zaiddan27/devasc-config-auditor, link in the description. Thank you.
+H|Check these during the dry run, not on camera
+P|"[N] checks failed" (slide 15, live demo): read that number off the screen as you say it. Don't reuse the 17 from slide 2 — that one is the fixed Dec 15 golden-baseline number, not tonight's live result.
+P|R03 "the plain HTTP server is on": other DevNet users change this router. If R03 passes tonight, Francis picks another failed finding instead, and the SSH line becomes show running-config | include <that setting>.
+P|"Started by GitHub push": the label Jenkins shows for a webhook build. If it says "Started by an SCM change" instead, say "Jenkins picked up the commit by itself."
+P|"201 unit tests": read the actual number off the Jenkins test result.
+P|"[our group chat]": say what you really used. Elijah's "I got sick" is Elijah's own call to share or not.
+P|Before you press record: ngrok shows https://yeastlike-pam-undegenerated.ngrok-free.dev; the new sandbox password is in .env; python main.py show works; each member's mic is tested; one full dry run with a stopwatch comes in at 8:45 or less (the limit is 10:00).
