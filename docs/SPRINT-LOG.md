@@ -60,30 +60,41 @@ Tasks for tonight, from the Dec 15 step list:
 - #13 (Webex bot and L1 Support space) is still open, so `audit --notify` cannot be tested against the real space yet.
 - #22 (Jenkinsfile reads the baseline revision) is still open. It is no longer blocked now that #20 is merged.
 
+**Later on Dec 15 (from GitHub, Jenkins and Webex)**
+- John Patrick created the Webex bot "Config Auditor" and the space "L1 Support – Config Auditor" (#13 closed).
+- First Jenkins builds of `main`: #1 green, 181 tests; #2 ran the Live audit against the DevNet Catalyst 8000v Always-On router, found drift, marked the build UNSTABLE and sent the Webex alert plus a "Build #2 unstable" message.
+- Live run on the real router: 26 checks, 17 failed (against the golden baseline).
+- Problem found on the real router: IOS XE 17.15 lists its native YANG model only in the YANG library, not in the NETCONF hello, so rule R00 read the revision as "None". Jerome fixed it in #24 (ask the RFC 8525 library first, then RFC 7895) with a recording of the real device as a test fixture. Francis reviewed it.
+- #25 (John Patrick: plain wording in alerts), #26 (Jerome: Jenkins reads the revision from the baseline) and #27 (Francis: a second baseline for the sandbox router) merged. Issues #11, #12, #13 and #22 closed.
+- Jenkins build #3 started by itself ("Started by an SCM change") after the merges. Tests went from 181 to 201.
+
 ---
 
-## Wed Dec 16
-
-**Stand-up** (<!-- -->)
-- Jerome: <!-- -->
-- Francis: <!-- -->
-- John Patrick: <!-- -->
-- Elijah: <!-- -->
+## Wed Dec 16 – Thu Dec 17: paper, release and video
 
 **Done**
-- <!-- -->
+- Paper written in the shared Google Doc and put together in one "Final Paper" tab with the screenshots as Appendix A. Exported to PDF.
+- Video script checked against the rubric (live demo, code by each member, Agile proof, presentation).
+- Dec 17: release **v1.0.0** published, project board made public.
+- Dec 17: video recorded. Live demo: audit of the real router, Webex alert, check on the router itself. Merging this sprint-log update is the live Jenkins demo in the video.
 
 ---
 
 ## Sprint review and retrospective
 
-**Demo:** <!-- what was shown, did it work -->
+**Demo:** the auditor read the real DevNet router over NETCONF, reported the drift, and sent the L1 alert to Webex. Jenkins built every merge to `main` and ran 201 tests.
 
 **What went well**
-- <!-- -->
+- Every pull request was reviewed by its assigned teammate before it was merged. The reviews found two real bugs: the duplicate check ignored the device (#19), and `record` overwrote an existing recording (#3).
+- Testing on the real router found the YANG library problem. It was fixed the same night, with a recording of the device so the tests cover it.
+- Jenkins marks drift as UNSTABLE, not FAILED, so "the router is out of policy" and "the pipeline is broken" never look the same.
 
 **What to improve**
-- <!-- -->
+- We started late. The first pull requests came on the night of Dec 14, and nothing was pushed during the day on Dec 15, so we were a day behind.
+- We left the GitHub webhook to the last day, so until then Jenkins found new commits by checking GitHub every 5 minutes. That check stays on as a backup.
+- The shared router changes under us (other DevNet users), so the demo must use a baseline made for that router.
 
 **Action items**
-- <!-- -->
+- Open small pull requests on the first day of a sprint, not the last.
+- Set up the webhook and all credentials in Sprint 0.
+- Hold the stand-up at a fixed time and write it in this log the same day.
